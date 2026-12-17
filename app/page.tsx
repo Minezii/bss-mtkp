@@ -72,7 +72,7 @@ export default function Home() {
 
   useEffect(() => {
     const abort = new AbortController();
-    fetchFeed('/api/materials?course=all', abort.signal).then(feed => {
+    fetchFeed('/api/materials?view=catalog&course=all', abort.signal).then(feed => {
       if (!abort.signal.aborted) { setMaterials(feed); setWaiting(n => n - 1); }
     });
     fetchFeed('/api/summaries/sync', abort.signal).then(feed => {
