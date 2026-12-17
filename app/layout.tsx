@@ -3,6 +3,7 @@ import SiteAnalytics from "@/components/SiteAnalytics";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import SiteChrome from "@/components/SiteChrome";
 import { ThemeProvider } from "@/components/theme-provider";
 
 export const metadata: Metadata = {
@@ -33,12 +34,11 @@ export default function RootLayout({
     <html lang="ru" className="h-full antialiased" suppressHydrationWarning>
       <body className="min-h-full flex flex-col bg-background text-foreground">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
-          <Navbar />
+          <SiteChrome><Navbar /></SiteChrome>
           <main id="main-content" tabIndex={-1} className="desk-frame desk-main flex-grow">
             {children}
           </main>
-          <Footer />
-          <SiteAnalytics />
+          <SiteChrome><Footer /><SiteAnalytics /></SiteChrome>
         </ThemeProvider>
       </body>
     </html>

@@ -1,7 +1,8 @@
 {
   "git": {
     "deploymentEnabled": {
-      "redesign-student-library": false
+      "redesign-student-library": false,
+      "bss-telegram": false
     }
   }
 }
