@@ -1,10 +1,10 @@
 'use client';
 
 import DeskDialog from './DeskDialog';
+import LegalLinks from './LegalLinks';
 
-import { useState, useEffect } from 'react';
-import { X, ThumbsUp, ThumbsDown } from 'lucide-react';
-import StarRating from './StarRating';
+import { useState, useEffect, type FormEvent, type ReactElement } from 'react';
+import { Star, X, ThumbsUp, ThumbsDown } from 'lucide-react';
 
 interface ReviewModalProps {
     teacherId: number;
@@ -15,7 +15,25 @@ interface ReviewModalProps {
     user: any;
 }
 
-export default function ReviewModal({ teacherId, teacherName, isOpen, onClose, onSuccess, user }: ReviewModalProps) {
+function RatingField({ name, label, value, onChange }: { name: string; label: string; value: number; onChange: (value: number) => void }) {
+    return (
+        <fieldset className="min-w-0">
+            <legend className="mb-1 text-sm font-bold">{label}</legend>
+            <div className="flex flex-wrap gap-1">
+                {[1, 2, 3, 4, 5].map(score => (
+                    <label key={score} className="cursor-pointer">
+                        <input type="radio" name={name} value={score} checked={value === score} onChange={() => onChange(score)} className="peer sr-only" aria-label={`${score} из 5`} />
+                        <span className="grid size-10 place-items-center rounded-lg border border-border peer-checked:border-primary peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-primary sm:size-9">
+                            <Star size={18} aria-hidden="true" className={score <= value ? 'fill-primary text-primary' : 'text-muted-foreground'} />
+                        </span>
+                    </label>
+                ))}
+            </div>
+        </fieldset>
+    );
+}
+
+export default function ReviewModal({ teacherId, teacherName, isOpen, onClose, onSuccess, user }: ReviewModalProps): ReactElement | null {
     const [ratings, setRatings] = useState({
         lectures: 0,
         exams: 0,
@@ -37,6 +55,7 @@ export default function ReviewModal({ teacherId, teacherName, isOpen, onClose, o
             setContent('');
             setIsRecommended(true);
             setIsEditing(false);
+            setError('');
         }
     }, [isOpen, teacherId, user]);
 
@@ -65,8 +84,9 @@ export default function ReviewModal({ teacherId, teacherName, isOpen, onClose, o
 
     if (!isOpen) return null;
 
-    const handleSubmit = async (e: React.FormEvent) => {
+    const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
+        if (loading) return;
         if (Object.values(ratings).some(r => r === 0)) {
             setError('Пожалуйста, оцените по всем критериям');
             return;
@@ -103,14 +123,15 @@ export default function ReviewModal({ teacherId, teacherName, isOpen, onClose, o
         }
     };
 
-    const RatingField = ({ label, value, onChange }: { label: string, value: number, onChange: (v: number) => void }) => (
-        <DeskDialog labelledBy="ReviewModal-title" className="max-w-xl" onClose={onClose}>
+    return (
+        <DeskDialog labelledBy="ReviewModal-title" className="max-w-xl" onClose={loading ? () => {} : onClose}>
             <div className="relative min-w-0 p-5 pt-9 sm:p-8">
                 <button
                     onClick={onClose}
                     aria-label="Закрыть"
+                    disabled={loading}
                     type="button"
-                    className="absolute top-4 right-4 p-2 hover:bg-secondary rounded-full transition-colors"
+                    className="absolute top-4 right-4 min-h-11 min-w-11 hover:bg-secondary rounded-full transition-colors"
                 >
                     <X size={20} />
                 </button>
@@ -122,33 +143,38 @@ export default function ReviewModal({ teacherId, teacherName, isOpen, onClose, o
                 <form onSubmit={handleSubmit} className="space-y-6 md:space-y-8">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-6">
                         <RatingField
+                            name="lectures"
                             label="Строгость на парах"
                             value={ratings.lectures}
-                            onChange={(v) => setRatings({ ...ratings, lectures: v })}
+                            onChange={(v) => setRatings(previous => ({ ...previous, lectures: v }))}
                         />
                         <RatingField
+                            name="exams"
                             label="Строгость на сессии"
                             value={ratings.exams}
-                            onChange={(v) => setRatings({ ...ratings, exams: v })}
+                            onChange={(v) => setRatings(previous => ({ ...previous, exams: v }))}
                         />
                         <RatingField
+                            name="clarity"
                             label="Понятность"
                             value={ratings.clarity}
-                            onChange={(v) => setRatings({ ...ratings, clarity: v })}
+                            onChange={(v) => setRatings(previous => ({ ...previous, clarity: v }))}
                         />
                         <RatingField
+                            name="fairness"
                             label="Справедливость"
                             value={ratings.fairness}
-                            onChange={(v) => setRatings({ ...ratings, fairness: v })}
+                            onChange={(v) => setRatings(previous => ({ ...previous, fairness: v }))}
                         />
                     </div>
 
                     <div className="space-y-3">
-                        <label className="text-sm font-bold">Вы рекомендуете этого преподавателя?</label>
-                        <div className="flex gap-4">
+                        <p id="review-recommendation" className="text-sm font-bold">Вы рекомендуете этого преподавателя?</p>
+                        <div className="flex gap-4" role="group" aria-labelledby="review-recommendation">
                             <button
                                 type="button"
                                 onClick={() => setIsRecommended(true)}
+                                aria-pressed={isRecommended}
                                 className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-2xl font-bold transition-all border-2 ${isRecommended
                                     ? 'bg-green-500/10 border-green-500 text-green-500'
                                     : 'bg-secondary border-transparent text-muted-foreground'
@@ -159,6 +185,7 @@ export default function ReviewModal({ teacherId, teacherName, isOpen, onClose, o
                             <button
                                 type="button"
                                 onClick={() => setIsRecommended(false)}
+                                aria-pressed={!isRecommended}
                                 className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-2xl font-bold transition-all border-2 ${!isRecommended
                                     ? 'bg-red-500/10 border-red-500 text-red-500'
                                     : 'bg-secondary border-transparent text-muted-foreground'
@@ -170,8 +197,9 @@ export default function ReviewModal({ teacherId, teacherName, isOpen, onClose, o
                     </div>
 
                     <div className="space-y-3">
-                        <label className="text-sm font-bold">Ваш комментарий (по желанию)</label>
+                        <label htmlFor="review-comment" className="text-sm font-bold">Ваш комментарий (по желанию)</label>
                         <textarea
+                            id="review-comment"
                             value={content}
                             onChange={(e) => setContent(e.target.value)}
                             className="w-full bg-secondary border-none rounded-2xl p-4 min-h-[120px] focus:ring-2 focus:ring-primary outline-none transition-all resize-none"
@@ -179,8 +207,9 @@ export default function ReviewModal({ teacherId, teacherName, isOpen, onClose, o
                         />
                     </div>
 
+                    <div className="text-sm text-muted-foreground"><p>Отзыв и имя автора могут быть видны другим посетителям. Не указывай чужие личные данные.</p><LegalLinks newTab /></div>
                     {error && (
-                        <p className="text-destructive text-sm font-bold text-center">{error}</p>
+                        <p role="alert" className="text-destructive text-sm font-bold text-center">{error}</p>
                     )}
 
                     <button

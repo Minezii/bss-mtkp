@@ -1,7 +1,8 @@
 'use client';
-import { useState, useEffect, useCallback } from 'react';
+import { Suspense, useState, useEffect, useCallback, useRef } from 'react';
 import { ArrowRight, Clock3, FileText, LogIn, Search } from 'lucide-react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import AuthModal from '@/components/AuthModal';
 import FlowHeading from '@/components/FlowHeading';
 
@@ -24,6 +25,24 @@ function EntryRow({ item }: {item: Entry}) {
     );
 }
 
+function validCode(value: string) {
+    return /^[a-zA-Z0-9-]{1,100}$/.test(value) && value.toLowerCase() !== 'user';
+}
+
+function QueryCode({ onChange }: { onChange: (value: string | null, ambiguous: boolean) => void }) {
+    const params = useSearchParams();
+    const values = params.getAll('code');
+    const value = values[0] ?? null;
+    const ambiguous = values.length > 1;
+    useEffect(() => {
+        let cancelled = false;
+        // Don't start the same automatic request during the development effect probe.
+        queueMicrotask(() => { if (!cancelled) onChange(value, ambiguous); });
+        return () => { cancelled = true; };
+    }, [value, ambiguous, onChange]);
+    return null;
+}
+
 export default function CheckStatusPage() {
     const [signedIn, setSignedIn] = useState(false);
     const [submissions, setSubmissions] = useState<Entry[]>([]);
@@ -33,6 +52,8 @@ export default function CheckStatusPage() {
     const [found, setFound] = useState<Entry | null>(null);
     const [checking, setChecking] = useState(false);
     const [error, setError] = useState('');
+    const [invalid, setInvalid] = useState(false);
+    const request = useRef<AbortController | null>(null);
 
     const loadHistory = useCallback(async () => {
         setHistory('pending');
@@ -52,7 +73,6 @@ export default function CheckStatusPage() {
     }, []);
 
     useEffect(() => {
-        setCode(new URLSearchParams(location.search).get('code') ?? '');
         try {
             if (JSON.parse(localStorage.getItem('bss_user') ?? 'null')) {
                 setSignedIn(true);
@@ -61,37 +81,78 @@ export default function CheckStatusPage() {
         } catch { /* Corrupted or unavailable local session. */ }
     }, [loadHistory]);
 
-    async function check(e: React.FormEvent<HTMLFormElement>) {
-        e.preventDefault();
-        if (checking) return;
+    const resetLookup = useCallback(() => {
+        request.current?.abort();
+        request.current = null;
+        setChecking(false);
         setError('');
+        setInvalid(false);
         setFound(null);
-        const value = code.trim();
-        if (!/^[a-zA-Z0-9-]{1,100}$/.test(value) || value.toLowerCase() === 'user') {
+    }, []);
+
+    useEffect(() => () => request.current?.abort(), []);
+
+    const lookup = useCallback(async (value: string) => {
+        resetLookup();
+        if (!validCode(value)) {
+            setInvalid(true);
             setError('Введи код из подтверждения заявки.');
             return;
         }
+
+        const controller = new AbortController();
+        request.current = controller;
         setChecking(true);
         try {
-            const response = await fetch(`/api/submissions/${encodeURIComponent(value)}`);
-            if (response.ok) setFound(await response.json());
-            else setError(response.status === 404 ? 'Заявка не найдена. Проверь код и попробуй снова.' : 'Не удалось проверить статус. Попробуй ещё раз.');
+            const response = await fetch(`/api/submissions/${encodeURIComponent(value)}`, { signal: controller.signal });
+            if (request.current !== controller || controller.signal.aborted) return;
+            if (response.ok) {
+                const entry: Entry = await response.json();
+                if (request.current === controller && !controller.signal.aborted) setFound(entry);
+            } else {
+                setError(response.status === 404 ? 'Заявка не найдена. Проверь код и попробуй снова.' : 'Не удалось проверить статус. Попробуй ещё раз.');
+            }
         } catch {
-            setError('Нет связи с сервером. Попробуй ещё раз.');
-        } finally { setChecking(false); }
+            if (request.current === controller && !controller.signal.aborted) setError('Нет связи с сервером. Попробуй ещё раз.');
+        } finally {
+            if (request.current === controller) {
+                request.current = null;
+                setChecking(false);
+            }
+        }
+    }, [resetLookup]);
+
+    const onQueryCode = useCallback((value: string | null, ambiguous: boolean) => {
+        setCode(value !== null && value.length <= 100 ? value : '');
+        if (value === null) {
+            resetLookup();
+        } else if (ambiguous) {
+            resetLookup();
+            setInvalid(true);
+            setError('В ссылке несколько кодов. Оставь один и проверь его вручную.');
+        } else {
+            void lookup(value);
+        }
+    }, [lookup, resetLookup]);
+
+    function check(event: React.FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        if (!request.current) void lookup(code.trim());
     }
 
     return (
         <div className="space-y-6">
+            <Suspense fallback={null}><QueryCode onChange={onQueryCode} /></Suspense>
             <FlowHeading label="Заявки / Журнал" title="Статус заявок">Проверь, приняли ли твоё предложение. Для проверки по коду аккаунт не нужен.</FlowHeading>
             <div className="grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
                 <section aria-labelledby="by-code" className="space-y-4 rounded-xl border border-border bg-card p-5 sm:p-6">
                     <h2 id="by-code" className="flex items-center gap-2 text-xl font-semibold"><Search className="text-primary" size={20} /> Проверить по коду</h2>
-                    <form onSubmit={check} className="space-y-3">
-                        <label className="grid gap-2 text-sm font-medium" htmlFor="request-code">Код заявки<input id="request-code" className="min-h-11 w-full rounded-lg border border-border bg-background px-3 font-mono" autoCapitalize="none" spellCheck={false} value={code} onChange={event => { setCode(event.target.value); setError(''); setFound(null); }} readOnly={checking} required /></label>
+                    <form noValidate onSubmit={check} className="space-y-3">
+                        <label className="grid gap-2 text-sm font-medium" htmlFor="request-code">Код заявки<input id="request-code" className="min-h-11 w-full rounded-lg border border-border bg-background px-3 font-mono" autoCapitalize="none" spellCheck={false} value={code} onChange={event => { setCode(event.target.value); resetLookup(); }} maxLength={100} aria-invalid={invalid} aria-describedby={error ? 'request-code-error' : undefined} required /></label>
                         <button disabled={checking} className="min-h-11 rounded-lg bg-primary px-4 font-medium text-primary-foreground disabled:opacity-60">{checking ? 'Проверяем…' : 'Проверить статус'}</button>
                     </form>
-                    {error && <p role="alert" className="rounded-lg border border-destructive/40 p-3 text-sm">{error}</p>}
+                    {checking && <p role="status" className="sr-only">Проверяем статус заявки…</p>}
+                    {error && <p id="request-code-error" role="alert" className="rounded-lg border border-destructive/40 p-3 text-sm">{error}</p>}
                     {found && <div aria-live="polite" className="rounded-lg border border-border"><EntryRow item={found} /></div>}
                 </section>
                 <section aria-labelledby="history" className="space-y-4 rounded-xl border border-border bg-secondary p-5 sm:p-6">

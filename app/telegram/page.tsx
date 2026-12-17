@@ -21,6 +21,10 @@ export default function TelegramPage() {
             </header>
             <h1 className="text-2xl font-semibold tracking-tight">Учебные материалы</h1>
             <MiniCatalog />
+            <nav aria-label="Документы сервиса" className="flex flex-wrap gap-x-4 border-t border-border pt-1 text-sm text-muted-foreground">
+                <Link prefetch={false} href="/privacy" className="inline-flex min-h-11 items-center underline underline-offset-4">Конфиденциальность и cookies</Link>
+                <Link prefetch={false} href="/terms" className="inline-flex min-h-11 items-center underline underline-offset-4">Условия использования</Link>
+            </nav>
         </div>
     );
 }

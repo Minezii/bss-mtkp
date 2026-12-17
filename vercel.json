@@ -2,7 +2,9 @@
   "git": {
     "deploymentEnabled": {
       "redesign-student-library": false,
-      "bss-telegram": false
+      "bss-telegram": false,
+      "bss-legal": false,
+      "bss-telegram-next": false
     }
   }
 }

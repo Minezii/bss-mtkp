@@ -38,7 +38,8 @@ with sync_playwright() as pw:
     assert response.status == 200 and response.headers["x-frame-options"] == "DENY"
     page.get_by_text("Результаты: 2", exact=True).wait_for()
     assert page.evaluate("document.documentElement.scrollWidth") == 320
-    assert page.get_by_role("navigation").count() == 0
+    assert page.get_by_role("navigation", name="Основная навигация").count() == 0
+    assert page.get_by_role("navigation", name="Документы сервиса").count() == 1
     assert page.locator("footer").count() == 0
     assert page.get_by_role("link", name="Ирмис", exact=True).get_attribute("href") == "/summaries"
     assert page.get_by_role("link", name="Синтетический материал", exact=False).get_attribute("href") == "/material/8"

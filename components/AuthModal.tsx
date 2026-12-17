@@ -1,6 +1,7 @@
 'use client';
 
 import DeskDialog from './DeskDialog';
+import LegalLinks from './LegalLinks';
 
 import { useState } from 'react';
 import { X, User, Lock, Users } from 'lucide-react';
@@ -144,6 +145,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
                     >
                         {loading ? 'Загрузка...' : isLogin ? 'Войти' : 'Создать аккаунт'}
                     </button>
+                    <div className="text-sm text-muted-foreground"><LegalLinks newTab /></div>
                 </form>
 
                 <p className="mt-6 text-center text-sm text-muted-foreground">

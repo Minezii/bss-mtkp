@@ -1,180 +1,144 @@
 'use client';
 
+import { useState, useEffect, useRef } from 'react';
+import { Check, X } from 'lucide-react';
 import DeskDialog from './DeskDialog';
-
-import { useState, useEffect } from 'react';
-import { X, Globe, Check, RefreshCcw } from 'lucide-react';
+import AuthModal from './AuthModal';
 
 interface PublishSummaryModalProps {
     isOpen: boolean;
     onClose: () => void;
     onSuccess: () => void;
-    summaryData: {
-        uuid: string;
-        title: string;
-    };
+    summaryData: { uuid: string; title: string };
 }
 
 export default function PublishSummaryModal({ isOpen, onClose, onSuccess, summaryData }: PublishSummaryModalProps) {
     const [subject, setSubject] = useState('');
-    const [course, setCourse] = useState(1);
+    const [course, setCourse] = useState('1');
     const [loading, setLoading] = useState(false);
-    const [error, setError] = useState<string | null>(null);
+    const lock = useRef(false);
+    const [error, setError] = useState('');
+    const [needsSignIn, setNeedsSignIn] = useState(false);
+    const [authOpen, setAuthOpen] = useState(false);
+    const [notice, setNotice] = useState('');
     const [subjects, setSubjects] = useState<string[]>([]);
+    const [subjectState, setSubjectState] = useState<'pending' | 'ready' | 'error'>('pending');
 
     useEffect(() => {
-        if (isOpen) {
-            fetchSubjects();
+        if (!isOpen) return;
+        const controller = new AbortController();
+        const { signal } = controller;
+        setError('');
+        setNotice('');
+        setNeedsSignIn(false);
+        setAuthOpen(false);
+        setSubjects([]);
+        setSubjectState('pending');
+        async function fetchSubjects() {
+            try {
+                const response = await fetch('/api/materials?view=subjects', { signal });
+                if (!response.ok) throw new Error();
+                const data: unknown = await response.json();
+                if (!Array.isArray(data) || !data.every((item: unknown) => typeof item === 'string')) throw new Error();
+                if (!signal.aborted) {
+                    setSubjects(Array.from(new Set(data.map((item: string) => item.trim()).filter(Boolean))));
+                    setSubjectState('ready');
+                }
+            } catch {
+                if (!signal.aborted) setSubjectState('error');
+            }
         }
+        // Schedule after mount so a replayed effect doesn't make a second request.
+        const timer = setTimeout(() => { void fetchSubjects(); }, 0);
+        return () => { clearTimeout(timer); controller.abort(); };
     }, [isOpen]);
 
-    const fetchSubjects = async () => {
-        try {
-            const res = await fetch('/api/teachers'); // Subjects are often tied to teachers or materials
-            // In a real app, I'd have a dedicated /api/subjects
-            // For now, let's just use some defaults or fetch from materials
-            const resMat = await fetch('/api/materials');
-            if (resMat.ok) {
-                const data = await resMat.json();
-                const uniqueSubjects = Array.from(new Set(data.map((m: any) => m.subject))) as string[];
-                setSubjects(uniqueSubjects);
-            }
-        } catch (err) {
-            console.error(err);
-        }
-    };
-
-    const handlePublish = async () => {
-        if (!subject) {
-            setError('Пожалуйста, укажите предмет');
-            return;
-        }
-
+    async function handlePublish(event: React.FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        if (lock.current) return;
+        if (!subject.trim()) { setError('Укажи предмет.'); return; }
+        lock.current = true;
         setLoading(true);
-        setError(null);
-
+        setError('');
+        setNotice('');
+        setNeedsSignIn(false);
         try {
-            const res = await fetch('/api/summaries/sync', {
+            const response = await fetch('/api/summaries/publication', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    summaries: [{
-                        uuid: summaryData.uuid,
-                        title: summaryData.title,
-                        subject: subject,
-                        course: course
-                    }]
-                })
+                body: JSON.stringify({ uuid: summaryData.uuid, title: summaryData.title, subject: subject.trim(), course: Number(course) }),
             });
-
-            if (res.ok) {
-                onSuccess();
-                onClose();
-            } else {
-                setError('Не удалось опубликовать конспект. Попробуйте позже.');
+            if (response.status === 401) {
+                setNeedsSignIn(true);
+                setError('Войди в аккаунт, чтобы опубликовать. Введённые данные останутся в форме.');
+                return;
             }
-        } catch (err) {
-            setError('Ошибка при отправке данных.');
+            if (response.status === 409) {
+                setError('Этот конспект уже есть в каталоге. Введённые данные не были опубликованы.');
+                return;
+            }
+            if (response.status === 400 || response.status === 413 || response.status === 415) {
+                setError('Сайт не принял данные. Проверь название, предмет и курс.');
+                return;
+            }
+            if (!response.ok) {
+                setError('Публикация сейчас недоступна. Попробуй позже.');
+                return;
+            }
+            const payload = await response.json();
+            if (payload?.published !== true) throw new Error();
+            onSuccess();
+            onClose();
+        } catch {
+            setError('Не удалось подтвердить публикацию. Попробуй ещё раз.');
         } finally {
+            lock.current = false;
             setLoading(false);
         }
-    };
+    }
 
     if (!isOpen) return null;
+    const hint = subjectState === 'pending' ? 'Загружаем подсказки. Предмет уже можно ввести вручную.' :
+        subjectState === 'error' ? 'Подсказки не загрузились. Введи название предмета вручную.' :
+        subjects.length ? 'Выбери подсказку или введи свой предмет.' : 'Список пуст. Введи название предмета вручную.';
+    const close = () => { if (!lock.current) onClose(); };
 
     return (
-        <DeskDialog labelledBy="PublishSummaryModal-title" className="max-w-lg" onClose={onClose}>
+        <>
+        <DeskDialog labelledBy="publish-summary-title" className="max-w-lg" onClose={close}>
             <div className="relative min-w-0 p-5 pt-9 sm:p-8">
-                <button
-                    onClick={onClose}
-                    aria-label="Закрыть"
-                    type="button"
-                    className="absolute right-6 top-6 p-2 hover:bg-secondary rounded-full transition-colors"
-                >
-                    <X size={20} />
-                </button>
-
-                <div className="space-y-6">
-                    <div className="flex items-center gap-4 text-primary">
-                        <div className="p-3 bg-primary/10 rounded-2xl">
-                            <Globe size={28} />
-                        </div>
-                        <div>
-                            <p className="mb-1 font-mono text-[10px] font-semibold tracking-widest text-primary">КОНСПЕКТЫ / ПУБЛИКАЦИЯ</p>
-                <h2 id="PublishSummaryModal-title" className="text-2xl font-bold tracking-tight">Опубликовать на сайт</h2>
-                            <p className="text-muted-foreground text-sm">Этот конспект станет доступен всем студентам в общем списке.</p>
-                        </div>
+                <button onClick={close} disabled={loading} aria-label="Закрыть" type="button" className="absolute right-4 top-4 inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border hover:bg-secondary"><X size={20} /></button>
+                <form onSubmit={handlePublish} className="space-y-5">
+                    <div className="space-y-2 pr-12">
+                        <p className="font-mono text-xs font-semibold tracking-widest text-primary">КОНСПЕКТЫ / ПУБЛИКАЦИЯ</p>
+                        <h2 id="publish-summary-title" className="text-2xl font-bold tracking-tight">Опубликовать на сайте</h2>
+                        <p className="text-sm text-muted-foreground">Конспект появится в общем каталоге.</p>
                     </div>
-
-                    <div className="p-4 bg-secondary/50 rounded-2xl border border-border/50">
-                        <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground mb-1">Название</p>
-                        <p className="font-bold">{summaryData.title}</p>
-                    </div>
-
-                    <div className="space-y-4">
-                        <div className="space-y-2">
-                            <label className="text-sm font-bold uppercase tracking-widest text-muted-foreground ml-1">Предмет</label>
-                            <input
-                                list="subjects-list"
-                                type="text"
-                                value={subject}
-                                onChange={(e) => setSubject(e.target.value)}
-                                placeholder="Например: Математический анализ"
-                                className="w-full bg-secondary border-none rounded-2xl py-4 px-6 focus:ring-2 focus:ring-primary transition-all outline-none"
-                            />
-                            <datalist id="subjects-list">
-                                {subjects.map(s => <option key={s} value={s} />)}
-                            </datalist>
-                        </div>
-
-                        <div className="space-y-2">
-                            <label className="text-sm font-bold uppercase tracking-widest text-muted-foreground ml-1">Курс</label>
-                            <div className="grid grid-cols-4 gap-3">
-                                {[1, 2, 3, 4].map(num => (
-                                    <button
-                                        key={num}
-                                        type="button"
-                                        onClick={() => setCourse(num)}
-                                        className={`py-3 rounded-2xl font-bold transition-all border-2 ${course === num
-                                            ? 'bg-primary border-primary text-primary-foreground'
-                                            : 'bg-secondary border-transparent text-foreground hover:bg-muted'}`}
-                                    >
-                                        {num}
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
-                    </div>
-
-                    {error && (
-                        <div className="p-4 bg-destructive/10 text-destructive rounded-2xl text-sm font-medium flex items-center gap-2">
-                            <AlertCircle size={18} />
-                            {error}
-                        </div>
-                    )}
-
-                    <button
-                        onClick={handlePublish}
-                        disabled={loading}
-                        className="w-full bg-primary text-primary-foreground py-5 rounded-xl font-bold text-lg  transition-all active:scale-[0.98]   flex items-center justify-center gap-3 disabled:opacity-50 disabled:scale-100"
-                    >
-                        {loading ? (
-                            <RefreshCcw size={24} className="animate-spin" />
-                        ) : (
-                            <>
-                                <Check size={24} />
-                                Опубликовать
-                            </>
-                        )}
+                    <p className="break-words rounded-xl border border-border bg-secondary p-4 font-semibold">{summaryData.title}</p>
+                    <label className="grid gap-2 text-sm font-semibold">Предмет
+                        <input list="publish-summary-subjects" aria-describedby="publish-summary-subject-help" required value={subject} onChange={(event) => { setSubject(event.target.value); setError(''); }} disabled={loading} placeholder="Например: Математический анализ" className="min-h-11 w-full rounded-lg border border-input bg-background px-3" />
+                    </label>
+                    <p role="status" id="publish-summary-subject-help" className="-mt-2 text-sm text-muted-foreground">{hint}</p>
+                    <datalist id="publish-summary-subjects">{subjects.map(value => <option key={value} value={value} />)}</datalist>
+                    <label className="grid gap-2 text-sm font-semibold">Курс
+                        <select value={course} onChange={event => setCourse(event.target.value)} disabled={loading} className="min-h-11 rounded-lg border border-input bg-background px-3">
+                            {[1, 2, 3, 4].map(num => <option key={num} value={num}>{num}-й курс</option>)}
+                        </select>
+                    </label>
+                    {error && <p role="alert" className="rounded-lg border border-destructive/40 p-3 text-sm">{error}</p>}
+                    {notice && <p role="status" className="text-sm text-muted-foreground">{notice}</p>}
+                    {needsSignIn && <button type="button" className="inline-flex min-h-11 items-center rounded-lg border border-input px-4 font-semibold text-primary hover:border-primary" onClick={() => setAuthOpen(true)}>Войти в аккаунт</button>}
+                    <button type="submit" disabled={loading || needsSignIn} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-50">
+                        <Check aria-hidden size={18} /> {loading ? 'Публикуем…' : 'Опубликовать'}
                     </button>
-                </div>
+                </form>
             </div>
         </DeskDialog>
-    );
-}
-
-function AlertCircle({ size }: { size: number }) {
-    return (
-        <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" /></svg>
+        <AuthModal isOpen={authOpen} onClose={() => setAuthOpen(false)} onSuccess={() => {
+            setNeedsSignIn(false);
+            setError('');
+            setNotice('Ты вошёл в аккаунт. Проверь данные и нажми «Опубликовать».');
+        }} />
+        </>
     );
 }

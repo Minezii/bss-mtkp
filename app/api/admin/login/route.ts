@@ -49,8 +49,8 @@ export async function POST(request: Request) {
         });
 
         return response;
-    } catch (error) {
-        console.error('Login error:', error);
+    } catch {
+        console.error('Admin sign-in failed unexpectedly.');
         return NextResponse.json({ error: 'Внутренняя ошибка сервера' }, { status: 500 });
     }
 }

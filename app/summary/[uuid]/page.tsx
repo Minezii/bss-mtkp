@@ -23,54 +23,61 @@ export default function SummaryPage() {
     const [summary, setSummary] = useState<any>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [isPublishModalOpen, setIsPublishModalOpen] = useState(false);
-    const [isPublished, setIsPublished] = useState(false);
-    const [justPublished, setJustPublished] = useState(false);
-    const [checkingStatus, setCheckingStatus] = useState(true);
+    const [modalUuid, setModalUuid] = useState('');
+    const [publishedHere, setPublishedHere] = useState('');
+    const [publication, setPublication] = useState<{ uuid: string; state: 'pending' | 'published' | 'not' | 'error' }>({ uuid: '', state: 'pending' });
+    const [statusAttempt, setStatusAttempt] = useState(0);
+    const [summaryAttempt, setSummaryAttempt] = useState(0);
+    const [loadedUuid, setLoadedUuid] = useState('');
     const [shareStatus, setShareStatus] = useState('');
     const [shareBusy, setShareBusy] = useState(false);
     const shareLock = useRef(false);
+    const publicationState = publishedHere === uuid ? 'published' : publication.uuid === uuid ? publication.state : 'pending';
 
     useEffect(() => {
-        if (uuid) {
-            fetchSummary();
-            checkPublicationStatus();
-        }
-    }, [uuid]);
-
-    const checkPublicationStatus = async () => {
-        try {
-            const res = await fetch('/api/summaries/sync');
-            if (res.ok) {
-                const data = await res.json();
-                const exists = data.some((s: any) => s.uuid === uuid);
-                if (exists) setIsPublished(true);
+        if (!uuid || publishedHere === uuid) return;
+        const controller = new AbortController();
+        const { signal } = controller;
+        setPublication({ uuid, state: 'pending' });
+        async function checkPublication() {
+            try {
+                const response = await fetch(`/api/summaries/publication?uuid=${encodeURIComponent(uuid)}`, { signal, cache: 'no-store' });
+                if (!response.ok) throw new Error();
+                const data = await response.json();
+                if (typeof data?.published !== 'boolean') throw new Error();
+                if (!signal.aborted) setPublication({ uuid, state: data.published ? 'published' : 'not' });
+            } catch {
+                if (!signal.aborted) setPublication({ uuid, state: 'error' });
             }
-        } catch (err) {
-            console.error('Error checking publication status:', err);
-        } finally {
-            setCheckingStatus(false);
         }
-    };
+        void checkPublication();
+        return () => controller.abort();
+    }, [uuid, publishedHere, statusAttempt]);
 
-    const fetchSummary = async () => {
+    useEffect(() => {
+        if (!uuid) return;
+        const controller = new AbortController();
+        const { signal } = controller;
         setLoading(true);
         setError(null);
-        try {
-            const res = await fetch(`/api/summaries/${uuid}`);
-            if (res.ok) {
+        async function fetchSummary() {
+            try {
+                const res = await fetch(`/api/summaries/${encodeURIComponent(uuid)}`, { signal });
+                if (!res.ok) {
+                    if (!signal.aborted) setError('Не удалось загрузить конспект. Возможно, ссылка неверна или срок её действия истек.');
+                    return;
+                }
                 const data = await res.json();
-                setSummary(data);
-            } else {
-                setError('Не удалось загрузить конспект. Возможно, ссылка неверна или срок её действия истек.');
+                if (!signal.aborted) setSummary(data);
+            } catch {
+                if (!signal.aborted) setError('Ошибка при подключении к серверу. Проверьте интернет-соединение.');
+            } finally {
+                if (!signal.aborted) { setLoadedUuid(uuid); setLoading(false); }
             }
-        } catch (err) {
-            console.error(err);
-            setError('Ошибка при подключении к серверу. Проверьте интернет-соединение.');
-        } finally {
-            setLoading(false);
         }
-    };
+        void fetchSummary();
+        return () => controller.abort();
+    }, [uuid, summaryAttempt]);
 
     const handleShare = async () => {
         if (shareLock.current) return;
@@ -113,9 +120,9 @@ export default function SummaryPage() {
                     </button>
 
                     <div className="flex items-center gap-2">
-                        {!checkingStatus && !isPublished && (
+                        {publicationState === 'not' && !loading && loadedUuid === uuid && summary && (
                             <button
-                                onClick={() => setIsPublishModalOpen(true)}
+                                onClick={() => setModalUuid(uuid)}
                                 disabled={loading || !summary}
                                 aria-label="Опубликовать конспект на сайте"
                                 className="min-h-11 p-3 rounded-xl border-2 border-primary bg-primary text-primary-foreground transition-all flex items-center gap-2 font-bold text-sm    "
@@ -136,7 +143,11 @@ export default function SummaryPage() {
                     </div>
                 </div>
                 <p role="status" className={shareStatus ? "mx-auto max-w-4xl px-4 pb-3 text-sm text-muted-foreground" : "sr-only"}>{shareStatus}</p>
-                {justPublished && (
+                <div className="mx-auto max-w-4xl px-4 pb-3 text-sm text-muted-foreground">
+                    <p role="status">{publicationState === 'pending' ? 'Проверяем статус публикации…' : publicationState === 'published' ? 'Опубликован в каталоге' : publicationState === 'not' ? 'Не опубликован в каталоге' : 'Не удалось проверить статус публикации.'}</p>
+                    {publicationState === 'error' && <button type="button" className="min-h-11 font-semibold text-primary underline" onClick={() => setStatusAttempt(value => value + 1)}>Проверить ещё раз</button>}
+                </div>
+                {publishedHere === uuid && (
                     <div className="max-w-4xl mx-auto px-4 mb-8 p-4 bg-green-500/10 border border-green-500/20 rounded-xl text-green-500 animate-in slide-in-from-top-4 duration-500 flex items-center justify-center gap-3 font-bold">
                         <Check size={20} />
                         Конспект теперь доступен всем на главной странице!
@@ -145,7 +156,7 @@ export default function SummaryPage() {
             </header>
 
             <article className="max-w-3xl mx-auto px-1 pt-6 sm:pt-10">
-                {loading ? (
+                {loading || loadedUuid !== uuid ? (
                     <div className="flex flex-col items-center justify-center py-20 animate-pulse text-muted-foreground">
                         <RefreshCcw size={48} className="animate-spin mb-4 text-primary" />
                         <p className="font-bold text-lg">Загружаем конспект…</p>
@@ -161,7 +172,7 @@ export default function SummaryPage() {
                             {error}
                         </p>
                         <div className="flex flex-wrap justify-center gap-2">
-                            <button onClick={fetchSummary} className="min-h-11 rounded-lg bg-primary px-4 font-bold text-primary-foreground">Повторить загрузку</button>
+                            <button onClick={() => setSummaryAttempt(value => value + 1)} className="min-h-11 rounded-lg bg-primary px-4 font-bold text-primary-foreground">Повторить загрузку</button>
                             <button onClick={() => router.push('/summaries')} className="min-h-11 rounded-lg border border-input px-4 font-bold">Другая ссылка</button>
                         </div>
                     </div>
@@ -234,12 +245,10 @@ export default function SummaryPage() {
             </article>
 
             <PublishSummaryModal
-                isOpen={isPublishModalOpen}
-                onClose={() => setIsPublishModalOpen(false)}
-                onSuccess={() => {
-                    setIsPublished(true);
-                    setJustPublished(true);
-                }}
+                key={uuid}
+                isOpen={modalUuid === uuid && loadedUuid === uuid}
+                onClose={() => setModalUuid('')}
+                onSuccess={() => setPublishedHere(uuid)}
                 summaryData={{
                     uuid: uuid as string,
                     title: summary?.name || 'AI Конспект'

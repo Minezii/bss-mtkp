@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import SiteAnalytics from "@/components/SiteAnalytics";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -38,7 +37,7 @@ export default function RootLayout({
           <main id="main-content" tabIndex={-1} className="desk-frame desk-main flex-grow">
             {children}
           </main>
-          <SiteChrome><Footer /><SiteAnalytics /></SiteChrome>
+          <SiteChrome><Footer /></SiteChrome>
         </ThemeProvider>
       </body>
     </html>

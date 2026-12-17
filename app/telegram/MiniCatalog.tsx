@@ -35,7 +35,7 @@ function readItem(raw: unknown, kind: Item['kind']): Item | null {
 
 async function load(kind: Item['kind'], signal: AbortSignal): Promise<Feed> {
     try {
-        const response = await fetch(kind === 'material' ? '/api/materials?course=all' : '/api/summaries/sync', {
+        const response = await fetch(kind === 'material' ? '/api/materials?course=all&view=catalog' : '/api/summaries/sync', {
             signal, method: 'GET', credentials: 'omit',
         });
         if (!response.ok) return { items: [], error: true };
