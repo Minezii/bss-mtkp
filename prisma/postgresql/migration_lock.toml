@@ -1,0 +1,2 @@
+# PostgreSQL migration history; legacy SQLite history is in prisma/migrations.
+provider = "postgresql"
