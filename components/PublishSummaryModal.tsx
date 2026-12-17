@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Check, X } from 'lucide-react';
 import DeskDialog from './DeskDialog';
+import AuthModal from './AuthModal';
 
 interface PublishSummaryModalProps {
     isOpen: boolean;
@@ -17,6 +18,9 @@ export default function PublishSummaryModal({ isOpen, onClose, onSuccess, summar
     const [loading, setLoading] = useState(false);
     const lock = useRef(false);
     const [error, setError] = useState('');
+    const [needsSignIn, setNeedsSignIn] = useState(false);
+    const [authOpen, setAuthOpen] = useState(false);
+    const [notice, setNotice] = useState('');
     const [subjects, setSubjects] = useState<string[]>([]);
     const [subjectState, setSubjectState] = useState<'pending' | 'ready' | 'error'>('pending');
 
@@ -25,6 +29,9 @@ export default function PublishSummaryModal({ isOpen, onClose, onSuccess, summar
         const controller = new AbortController();
         const { signal } = controller;
         setError('');
+        setNotice('');
+        setNeedsSignIn(false);
+        setAuthOpen(false);
         setSubjects([]);
         setSubjectState('pending');
         async function fetchSubjects() {
@@ -53,15 +60,33 @@ export default function PublishSummaryModal({ isOpen, onClose, onSuccess, summar
         lock.current = true;
         setLoading(true);
         setError('');
+        setNotice('');
+        setNeedsSignIn(false);
         try {
-            const response = await fetch('/api/summaries/sync', {
+            const response = await fetch('/api/summaries/publication', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ summaries: [{ uuid: summaryData.uuid, title: summaryData.title, subject: subject.trim(), course: Number(course) }] }),
+                body: JSON.stringify({ uuid: summaryData.uuid, title: summaryData.title, subject: subject.trim(), course: Number(course) }),
             });
-            if (!response.ok) throw new Error();
+            if (response.status === 401) {
+                setNeedsSignIn(true);
+                setError('Войди в аккаунт, чтобы опубликовать. Введённые данные останутся в форме.');
+                return;
+            }
+            if (response.status === 409) {
+                setError('Этот конспект уже есть в каталоге. Введённые данные не были опубликованы.');
+                return;
+            }
+            if (response.status === 400 || response.status === 413 || response.status === 415) {
+                setError('Сайт не принял данные. Проверь название, предмет и курс.');
+                return;
+            }
+            if (!response.ok) {
+                setError('Публикация сейчас недоступна. Попробуй позже.');
+                return;
+            }
             const payload = await response.json();
-            if (payload?.count !== 1) throw new Error();
+            if (payload?.published !== true) throw new Error();
             onSuccess();
             onClose();
         } catch {
@@ -79,6 +104,7 @@ export default function PublishSummaryModal({ isOpen, onClose, onSuccess, summar
     const close = () => { if (!lock.current) onClose(); };
 
     return (
+        <>
         <DeskDialog labelledBy="publish-summary-title" className="max-w-lg" onClose={close}>
             <div className="relative min-w-0 p-5 pt-9 sm:p-8">
                 <button onClick={close} disabled={loading} aria-label="Закрыть" type="button" className="absolute right-4 top-4 inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border hover:bg-secondary"><X size={20} /></button>
@@ -100,11 +126,19 @@ export default function PublishSummaryModal({ isOpen, onClose, onSuccess, summar
                         </select>
                     </label>
                     {error && <p role="alert" className="rounded-lg border border-destructive/40 p-3 text-sm">{error}</p>}
-                    <button type="submit" disabled={loading} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-50">
+                    {notice && <p role="status" className="text-sm text-muted-foreground">{notice}</p>}
+                    {needsSignIn && <button type="button" className="inline-flex min-h-11 items-center rounded-lg border border-input px-4 font-semibold text-primary hover:border-primary" onClick={() => setAuthOpen(true)}>Войти в аккаунт</button>}
+                    <button type="submit" disabled={loading || needsSignIn} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-50">
                         <Check aria-hidden size={18} /> {loading ? 'Публикуем…' : 'Опубликовать'}
                     </button>
                 </form>
             </div>
         </DeskDialog>
+        <AuthModal isOpen={authOpen} onClose={() => setAuthOpen(false)} onSuccess={() => {
+            setNeedsSignIn(false);
+            setError('');
+            setNotice('Ты вошёл в аккаунт. Проверь данные и нажми «Опубликовать».');
+        }} />
+        </>
     );
 }
