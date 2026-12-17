@@ -106,29 +106,29 @@ export default function PublishSummaryModal({ isOpen, onClose, onSuccess, summar
     return (
         <>
         <DeskDialog labelledBy="publish-summary-title" className="max-w-lg" onClose={close}>
-            <div className="relative min-w-0 p-5 pt-9 sm:p-8">
+            <div className="relative min-w-0 p-5 pt-8 [overflow-wrap:anywhere] sm:p-8">
                 <button onClick={close} disabled={loading} aria-label="Закрыть" type="button" className="absolute right-4 top-4 inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border hover:bg-secondary"><X size={20} /></button>
                 <form onSubmit={handlePublish} className="space-y-5">
                     <div className="space-y-2 pr-12">
-                        <p className="font-mono text-xs font-semibold tracking-widest text-primary">КОНСПЕКТЫ / ПУБЛИКАЦИЯ</p>
-                        <h2 id="publish-summary-title" className="text-2xl font-bold tracking-tight">Опубликовать на сайте</h2>
-                        <p className="text-sm text-muted-foreground">Конспект появится в общем каталоге.</p>
+                        <p className="desk-eyebrow">Ирмис</p>
+                        <h2 id="publish-summary-title" className="font-serif text-2xl leading-tight font-bold tracking-tight sm:text-3xl">Опубликовать на сайте</h2>
+                        <p className="text-sm leading-relaxed text-muted-foreground">Конспект станет доступен всем в каталоге.</p>
                     </div>
-                    <p className="break-words rounded-xl border border-border bg-secondary p-4 font-semibold">{summaryData.title}</p>
-                    <label className="grid gap-2 text-sm font-semibold">Предмет
-                        <input list="publish-summary-subjects" aria-describedby="publish-summary-subject-help" required value={subject} onChange={(event) => { setSubject(event.target.value); setError(''); }} disabled={loading} placeholder="Например: Математический анализ" className="min-h-11 w-full rounded-lg border border-input bg-background px-3" />
+                    <p className="border-y border-border py-3 font-semibold">{summaryData.title}</p>
+                    <label className="grid min-w-0 gap-2 text-sm font-semibold">Предмет
+                        <input list="publish-summary-subjects" aria-describedby="publish-summary-subject-help" required value={subject} onChange={(event) => { setSubject(event.target.value); setError(''); }} disabled={loading} placeholder="Например: Физика" className="min-h-11 w-full min-w-0 rounded-lg border border-input bg-background px-3 font-normal" />
                     </label>
                     <p role="status" id="publish-summary-subject-help" className="-mt-2 text-sm text-muted-foreground">{hint}</p>
                     <datalist id="publish-summary-subjects">{subjects.map(value => <option key={value} value={value} />)}</datalist>
-                    <label className="grid gap-2 text-sm font-semibold">Курс
-                        <select value={course} onChange={event => setCourse(event.target.value)} disabled={loading} className="min-h-11 rounded-lg border border-input bg-background px-3">
+                    <label className="grid min-w-0 gap-2 text-sm font-semibold">Курс
+                        <select value={course} onChange={event => setCourse(event.target.value)} disabled={loading} className="min-h-11 min-w-0 rounded-lg border border-input bg-background px-3 font-normal">
                             {[1, 2, 3, 4].map(num => <option key={num} value={num}>{num}-й курс</option>)}
                         </select>
                     </label>
                     {error && <p role="alert" className="rounded-lg border border-destructive/40 p-3 text-sm">{error}</p>}
                     {notice && <p role="status" className="text-sm text-muted-foreground">{notice}</p>}
                     {needsSignIn && <button type="button" className="inline-flex min-h-11 items-center rounded-lg border border-input px-4 font-semibold text-primary hover:border-primary" onClick={() => setAuthOpen(true)}>Войти в аккаунт</button>}
-                    <button type="submit" disabled={loading || needsSignIn} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-50">
+                    <button type="submit" disabled={loading || needsSignIn} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 font-semibold text-primary-foreground hover:brightness-95 disabled:opacity-50">
                         <Check aria-hidden size={18} /> {loading ? 'Публикуем…' : 'Опубликовать'}
                     </button>
                 </form>

@@ -1,42 +1,53 @@
 'use client';
 
+import Link from 'next/link';
 import { useState, useEffect } from 'react';
-import { useParams, useRouter } from 'next/navigation';
-import { ChevronLeft, RefreshCcw, Clock, BookOpen, FileText, Download } from 'lucide-react';
-import SummaryRenderer from '@/components/SummaryRenderer';
+import { useParams } from 'next/navigation';
+import { ArrowRight, Download, FileText } from 'lucide-react';
+import { ReaderArticle, ReaderFrame, ReaderLoading, ReaderText } from '@/components/Reader';
 import { parseAttachedFilename, isHttpUrl } from '@/lib/materialLink';
 
+type Material = {
+    title: string;
+    category: string;
+    subject: string;
+    course: number;
+    createdAt: string;
+    fileUrl?: string | null;
+    content?: string | null;
+};
+
 export default function MaterialPage() {
-    const params = useParams();
-    const router = useRouter();
-    const [material, setMaterial] = useState<any>(null);
+    const { id } = useParams<{ id: string }>();
+    const [material, setMaterial] = useState<Material | null>(null);
     const [loading, setLoading] = useState(true);
 
-    const fetchMaterial = async () => {
-        setLoading(true);
-        try {
-            const res = await fetch(`/api/materials/${params.id}`);
-            if (res.ok) {
-                const data = await res.json();
-                setMaterial(data);
-            }
-        } catch (err) {
-            console.error(err);
-        } finally {
-            setLoading(false);
-        }
-    };
-
     useEffect(() => {
-        if (params.id) {
-            fetchMaterial();
+        if (!id) return;
+        const controller = new AbortController();
+        const { signal } = controller;
+
+        async function fetchMaterial() {
+            setLoading(true);
+            try {
+                const res = await fetch(`/api/materials/${id}`, { signal });
+                const data = res.ok ? await res.json() : null;
+                if (!signal.aborted) setMaterial(data);
+            } catch {
+                if (!signal.aborted) setMaterial(null);
+            } finally {
+                if (!signal.aborted) setLoading(false);
+            }
         }
-    }, [params.id]);
+
+        void fetchMaterial();
+        return () => controller.abort();
+    }, [id]);
 
     const parseMarkdownToBlocks = (md: string) => {
         const lines = md.split('\n');
-        const blocks: any[] = [];
-        let currentList: any[] = [];
+        const blocks: unknown[] = [];
+        let currentList: string[] = [];
 
         const flushList = () => {
             if (currentList.length > 0) {
@@ -71,96 +82,73 @@ export default function MaterialPage() {
     };
 
     if (loading) return (
-        <div className="min-h-screen flex items-center justify-center">
-            <RefreshCcw className="animate-spin text-primary" size={40} />
-        </div>
+        <ReaderFrame backLabel="Назад к каталогу" canShare={false}>
+            <ReaderLoading>Загружаем материал…</ReaderLoading>
+        </ReaderFrame>
     );
 
     if (!material) return (
-        <div className="min-h-screen flex flex-col items-center justify-center p-4">
-            <h1 className="text-2xl font-bold mb-4">Конспект не найден</h1>
-            <button onClick={() => router.back()} className="text-primary hover:underline">Вернуться назад</button>
-        </div>
+        <ReaderFrame backLabel="Вернуться назад" canShare={false}>
+            <div className="border-t border-border pt-7">
+                <h1 className="font-serif text-3xl font-bold tracking-tight sm:text-4xl">Материал не найден</h1>
+                <Link href="/" className="mt-4 inline-flex min-h-11 items-center gap-2 font-semibold text-primary hover:underline">
+                    Перейти в каталог <ArrowRight size={17} aria-hidden />
+                </Link>
+            </div>
+        </ReaderFrame>
     );
 
     const attachedName = parseAttachedFilename(material.fileUrl);
     const hasDownloadableFile = isHttpUrl(material.fileUrl);
-
     const downloadFilename = attachedName || material.fileUrl?.split('/').pop()?.split('?')[0] || 'file';
+    const subject = material.subject?.trim();
 
     return (
-        <div className="min-h-screen bg-background pb-20">
-
-
-            <article className="max-w-3xl mx-auto pt-3 sm:pt-8">
-                <button
-                    onClick={() => router.back()}
-                    className="group mb-5 flex min-h-11 items-center gap-2 text-muted-foreground hover:text-foreground transition-colors"
-                >
-                    <ChevronLeft size={20} className="group-hover:-translate-x-1 transition-transform" />
-                    <span>Назад к каталогу</span>
-                </button>
-
-                <div className="mb-8 space-y-4 border-b border-border pb-6 sm:mb-10">
-                    <div className="inline-flex items-center gap-2 px-4 py-2 bg-primary/10 text-primary rounded-md font-bold text-xs uppercase tracking-widest border border-primary/20">
-                        <BookOpen size={14} />
-                        {material.category || 'Конспект'}
+        <ReaderFrame backLabel="Назад к каталогу" canShare>
+            <ReaderArticle
+                title={material.title}
+                category={material.category || 'Конспект'}
+                date={material.createdAt}
+                details={
+                    <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1.5 lg:block">
+                        {subject && (
+                            <>
+                                <h2 className="sr-only text-muted-foreground lg:not-sr-only">Предмет</h2>
+                                <Link
+                                    href={{ pathname: '/', query: { subject: subject.toLocaleLowerCase('ru') } }}
+                                    className="inline-flex min-h-11 max-w-full items-center gap-2 font-semibold text-primary underline-offset-4 hover:underline lg:text-base"
+                                >
+                                    {subject}
+                                    <ArrowRight size={16} className="shrink-0" aria-hidden />
+                                </Link>
+                            </>
+                        )}
+                        <p className="text-muted-foreground lg:mt-3 lg:border-t lg:border-border lg:pt-3">{material.course}-й курс</p>
                     </div>
-
-                    <h1 className="text-3xl md:text-5xl font-semibold break-words tracking-tight leading-tight">
-                        {material.title}
-                    </h1>
-
-                    <div className="flex flex-wrap items-center gap-6 pt-2">
-                        <div className="flex items-center gap-2 text-muted-foreground">
-                            <Clock size={18} />
-                            <span className="font-medium">{new Date(material.createdAt).toLocaleDateString()}</span>
-                        </div>
-                        <div className="h-4 w-px bg-border" />
-                        <div className="flex items-center gap-2">
-                            <span className="text-muted-foreground">Предмет:</span>
-                            <span className="font-bold">{material.subject}</span>
-                        </div>
-                        <div className="h-4 w-px bg-border" />
-                        <div className="px-3 py-1 bg-secondary rounded-lg font-bold text-xs uppercase">
-                            {material.course} курс
-                        </div>
-                    </div>
-                </div>
-
-                {hasDownloadableFile && (
-                    <div className="mb-12">
-                        <a
-                            href={material.fileUrl}
-                            download={downloadFilename}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="group flex items-center gap-4 p-6 bg-primary/5 border border-primary/10 rounded-xl hover:bg-primary/10 hover:border-primary/20 transition-all"
-                        >
-                            <div className="p-3 bg-primary text-primary-foreground rounded-xl shrink-0   group-hover:scale-110 transition-transform">
-                                <Download size={22} />
-                            </div>
-                            <div className="min-w-0 flex-1">
-                                <p className="font-bold text-lg text-primary group-hover:underline break-all">
-                                    {attachedName || 'Скачать файл'}
-                                </p>
-                                <p className="text-sm text-muted-foreground mt-1">
-                                    Нажми, чтобы скачать
-                                </p>
-                            </div>
-                            <Download size={20} className="text-muted-foreground group-hover:text-primary group-hover:translate-y-0.5 transition-all shrink-0" />
-                        </a>
-                    </div>
+                }
+            >
+                {hasDownloadableFile && material.fileUrl && (
+                    <a
+                        href={material.fileUrl}
+                        download={downloadFilename}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mb-7 flex min-h-14 items-center gap-3 rounded-lg border border-border bg-card p-4 text-primary hover:border-primary"
+                    >
+                        <Download aria-hidden size={21} className="shrink-0" />
+                        <span className="min-w-0">
+                            <span className="block font-semibold">Скачать файл</span>
+                            <span className="sr-only"> (откроется в новой вкладке)</span>
+                        </span>
+                    </a>
                 )}
 
                 {attachedName && !hasDownloadableFile && (
-                    <div className="mb-12 p-6 bg-secondary/30 border border-border rounded-xl flex items-start gap-4">
-                        <div className="p-3 bg-primary text-primary-foreground rounded-xl shrink-0">
-                            <FileText size={22} />
-                        </div>
+                    <div className="mb-7 flex items-start gap-3 border-l-2 border-input bg-muted p-4">
+                        <FileText size={20} aria-hidden className="mt-0.5 shrink-0 text-muted-foreground" />
                         <div className="min-w-0">
-                            <p className="font-bold text-lg break-all">{attachedName}</p>
-                            <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
+                            <p className="font-semibold">{attachedName}</p>
+                            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
                                 Файл был приложен при отправке, но не сохранён на сервере. Скачать его отсюда нельзя.
                             </p>
                         </div>
@@ -168,20 +156,11 @@ export default function MaterialPage() {
                 )}
 
                 {material.content ? (
-                    <div className="prose max-w-none break-words">
-                        <SummaryRenderer data={parseMarkdownToBlocks(material.content)} />
-                    </div>
+                    <ReaderText data={parseMarkdownToBlocks(material.content)} />
                 ) : !attachedName && !hasDownloadableFile ? (
-                    <p className="text-muted-foreground">У этого конспекта пока нет содержимого для просмотра.</p>
+                    <p className="text-muted-foreground">У этого материала пока нет содержимого для просмотра.</p>
                 ) : null}
-
-                <div className="mt-10 pt-6 border-t border-border flex flex-col md:flex-row items-center justify-between gap-8">
-                    <div className="space-y-1 text-center md:text-left">
-                        <h3 className="text-lg font-bold">Понравился конспект?</h3>
-                        <p className="text-sm text-muted-foreground">Поделись ссылкой со своими друзьями и одногруппниками!</p>
-                    </div>
-                </div>
-            </article>
-        </div>
+            </ReaderArticle>
+        </ReaderFrame>
     );
 }

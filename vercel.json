@@ -2,7 +2,8 @@
   "git": {
     "deploymentEnabled": {
       "redesign-student-library": false,
-      "bss-legal": false
+      "bss-legal": false,
+      "bss-editorial-preview": false
     }
   }
 }

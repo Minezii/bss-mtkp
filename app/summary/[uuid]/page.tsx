@@ -1,26 +1,21 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
-import { useParams, useRouter } from 'next/navigation';
-import {
-    Share2,
-    Globe,
-    BookOpen,
-    RefreshCcw,
-    ArrowRight,
-    ListChecks,
-    ChevronLeft,
-    Clock,
-    Zap
-} from 'lucide-react';
-import SummaryRenderer from '@/components/SummaryRenderer';
+import Link from 'next/link';
+import { useState, useEffect } from 'react';
+import { useParams } from 'next/navigation';
+import { Globe } from 'lucide-react';
+import { ReaderArticle, ReaderFrame, ReaderLoading, ReaderText } from '@/components/Reader';
 import PublishSummaryModal from '@/components/PublishSummaryModal';
 
-export default function SummaryPage() {
-    const { uuid } = useParams() as { uuid: string };
-    const router = useRouter();
+type Summary = {
+    name?: string;
+    message?: { time?: string | number; blocks?: unknown[] };
+    tasks?: { id: string | number; description: string }[];
+};
 
-    const [summary, setSummary] = useState<any>(null);
+export default function SummaryPage() {
+    const { uuid } = useParams<{ uuid: string }>();
+    const [summary, setSummary] = useState<Summary | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [modalUuid, setModalUuid] = useState('');
@@ -29,9 +24,6 @@ export default function SummaryPage() {
     const [statusAttempt, setStatusAttempt] = useState(0);
     const [summaryAttempt, setSummaryAttempt] = useState(0);
     const [loadedUuid, setLoadedUuid] = useState('');
-    const [shareStatus, setShareStatus] = useState('');
-    const [shareBusy, setShareBusy] = useState(false);
-    const shareLock = useRef(false);
     const publicationState = publishedHere === uuid ? 'published' : publication.uuid === uuid ? publication.state : 'pending';
 
     useEffect(() => {
@@ -79,187 +71,86 @@ export default function SummaryPage() {
         return () => controller.abort();
     }, [uuid, summaryAttempt]);
 
-    const handleShare = async () => {
-        if (shareLock.current) return;
-        shareLock.current = true;
-        setShareBusy(true);
-        setShareStatus('');
-        const url = new URL(window.location.pathname, window.location.origin).href;
-        try {
-            if (typeof navigator.share === 'function') {
-                try {
-                    await navigator.share({ title: 'Конспект МТКП', url });
-                    return;
-                } catch (error) {
-                    if (error instanceof Error && error.name === 'AbortError') return;
-                    setShareStatus('Не удалось открыть меню. Ссылку можно скопировать из адресной строки.');
-                    return;
-                }
-            }
-            await navigator.clipboard.writeText(url);
-            setShareStatus('Ссылка скопирована.');
-        } catch {
-            setShareStatus('Не удалось скопировать ссылку. Скопируй её из адресной строки.');
-        } finally {
-            shareLock.current = false;
-            setShareBusy(false);
-        }
-    };
+    const busy = loading || loadedUuid !== uuid;
+    const title = summary?.name || 'Конспект из Ирмис';
+
+    const publicationDetails = (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 lg:block">
+            <p role="status" className="text-muted-foreground">
+                {publicationState === 'pending' ? 'Проверяем статус публикации…'
+                    : publicationState === 'published' ? 'Опубликован в каталоге'
+                    : publicationState === 'not' ? 'Не опубликован в каталоге'
+                    : 'Не удалось проверить статус публикации.'}
+            </p>
+            {publicationState === 'error' && (
+                <button
+                    type="button"
+                    className="min-h-11 font-semibold text-primary underline underline-offset-4"
+                    onClick={() => setStatusAttempt(value => value + 1)}
+                >
+                    Проверить ещё раз
+                </button>
+            )}
+            {publicationState === 'not' && !busy && summary && !error && (
+                <button
+                    type="button"
+                    onClick={() => setModalUuid(uuid)}
+                    aria-label="Опубликовать конспект на сайте"
+                    className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 font-semibold text-primary-foreground hover:brightness-95 lg:mt-4"
+                >
+                    <Globe size={17} aria-hidden /> Опубликовать
+                </button>
+            )}
+            {publishedHere === uuid && (
+                <p role="status" className="font-semibold text-primary lg:mt-3">Конспект теперь доступен всем на главной странице!</p>
+            )}
+        </div>
+    );
 
     return (
-        <div className="min-h-screen bg-background pb-20">
-            {/* Header / Navigation */}
-            <header className=" bg-card border-b border-border">
-                <div className="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between">
-                    <button
-                        onClick={() => router.back()}
-                        className="p-2 -ml-2 hover:bg-secondary rounded-full transition-colors flex items-center gap-2 font-bold text-sm"
-                    >
-                        <ChevronLeft size={20} />
-                        Назад
-                    </button>
-
-                    <div className="flex items-center gap-2">
-                        {publicationState === 'not' && !loading && loadedUuid === uuid && summary && (
-                            <button
-                                onClick={() => setModalUuid(uuid)}
-                                disabled={loading || !summary}
-                                aria-label="Опубликовать конспект на сайте"
-                                className="min-h-11 p-3 rounded-xl border-2 border-primary bg-primary text-primary-foreground transition-all flex items-center gap-2 font-bold text-sm    "
-                            >
-                                <Globe size={20} aria-hidden="true" />
-                                <span className="hidden md:inline">На сайт для всех</span>
-                            </button>
-                        )}
-
-                        <button
-                            onClick={handleShare}
-                            disabled={shareBusy}
-                            aria-label="Поделиться ссылкой"
-                            className="min-h-11 p-3 bg-secondary rounded-xl border-2 border-transparent hover:border-primary/20 transition-all text-secondary-foreground"
-                        >
-                            <Share2 size={20} aria-hidden="true" />
+        <ReaderFrame key={uuid} backLabel="Назад" canShare>
+            {busy ? (
+                <ReaderLoading>Загружаем конспект…</ReaderLoading>
+            ) : error || !summary ? (
+                <section className="max-w-xl border-t border-border pt-7">
+                    <h1 className="font-serif text-3xl font-bold tracking-tight sm:text-4xl">Не удалось открыть конспект</h1>
+                    <p role="alert" className="mt-3 leading-relaxed text-muted-foreground">{error || 'Проверь ссылку и попробуй ещё раз.'}</p>
+                    <div className="mt-6 flex flex-wrap gap-2 text-sm font-semibold">
+                        <button type="button" onClick={() => setSummaryAttempt(value => value + 1)} className="min-h-11 rounded-lg bg-primary px-4 text-primary-foreground hover:brightness-95">
+                            Повторить загрузку
                         </button>
+                        <Link href="/summaries" className="inline-flex min-h-11 items-center rounded-lg border border-input px-4 hover:border-primary hover:text-primary">
+                            Другая ссылка
+                        </Link>
                     </div>
-                </div>
-                <p role="status" className={shareStatus ? "mx-auto max-w-4xl px-4 pb-3 text-sm text-muted-foreground" : "sr-only"}>{shareStatus}</p>
-                <div className="mx-auto max-w-4xl px-4 pb-3 text-sm text-muted-foreground">
-                    <p role="status">{publicationState === 'pending' ? 'Проверяем статус публикации…' : publicationState === 'published' ? 'Опубликован в каталоге' : publicationState === 'not' ? 'Не опубликован в каталоге' : 'Не удалось проверить статус публикации.'}</p>
-                    {publicationState === 'error' && <button type="button" className="min-h-11 font-semibold text-primary underline" onClick={() => setStatusAttempt(value => value + 1)}>Проверить ещё раз</button>}
-                </div>
-                {publishedHere === uuid && (
-                    <div className="max-w-4xl mx-auto px-4 mb-8 p-4 bg-green-500/10 border border-green-500/20 rounded-xl text-green-500 animate-in slide-in-from-top-4 duration-500 flex items-center justify-center gap-3 font-bold">
-                        <Check size={20} />
-                        Конспект теперь доступен всем на главной странице!
-                    </div>
-                )}
-            </header>
-
-            <article className="max-w-3xl mx-auto px-1 pt-6 sm:pt-10">
-                {loading || loadedUuid !== uuid ? (
-                    <div className="flex flex-col items-center justify-center py-20 animate-pulse text-muted-foreground">
-                        <RefreshCcw size={48} className="animate-spin mb-4 text-primary" />
-                        <p className="font-bold text-lg">Загружаем конспект…</p>
-                        <p className="text-sm">Это может занять пару секунд</p>
-                    </div>
-                ) : error ? (
-                    <div className="flex flex-col items-center justify-center py-20 text-center max-w-md mx-auto">
-                        <div className="w-16 h-16 bg-destructive/10 text-destructive rounded-full flex items-center justify-center mb-6">
-                            <ArrowRight size={32} className="rotate-180" />
-                        </div>
-                        <h1 className="text-2xl font-bold mb-2">Не удалось открыть конспект</h1>
-                        <p className="text-muted-foreground mb-8">
-                            {error}
-                        </p>
-                        <div className="flex flex-wrap justify-center gap-2">
-                            <button onClick={() => setSummaryAttempt(value => value + 1)} className="min-h-11 rounded-lg bg-primary px-4 font-bold text-primary-foreground">Повторить загрузку</button>
-                            <button onClick={() => router.push('/summaries')} className="min-h-11 rounded-lg border border-input px-4 font-bold">Другая ссылка</button>
-                        </div>
-                    </div>
-                ) : (
-                    <div className="">
-                        <h1
-                            className="text-3xl md:text-5xl font-semibold break-words mb-4 leading-tight ce-header"
-                            style={{ fontFamily: 'Inter, var(--font-inter), sans-serif' }}
-                        >
-                            {summary?.name}
-                        </h1>
-
-                        <div className="flex flex-wrap items-center gap-3 mb-8 text-sm font-bold text-muted-foreground uppercase tracking-wider">
-                            <span className="flex items-center gap-1.5 py-1.5 px-3 bg-secondary rounded-full">
-                                <BookOpen size={14} />
-                                Автоматический конспект
-                            </span>
-                            {summary.message?.time && !Number.isNaN(new Date(summary.message.time).valueOf()) && (
-                                <span className="flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1.5">
-                                    <Clock size={14} aria-hidden="true" />
-                                    {new Date(summary.message.time).toLocaleDateString('ru-RU')}
-                                </span>
-                            )}
-                        </div>
-
-                        {/* Tasks Section */}
-                        {summary.tasks && summary.tasks.length > 0 && (
-                            <div className="mb-12 p-8 bg-primary/5 border border-primary/10 rounded-xl space-y-6">
-                                <h2 className="text-xl font-bold flex items-center gap-2">
-                                    <ListChecks size={24} className="text-primary" />
-                                    Задачи конспекта
-                                </h2>
-                                <div className="space-y-4">
-                                    {summary.tasks.map((task: any) => (
-                                        <div key={task.id} className="flex items-start gap-3 bg-background/50 p-4 rounded-xl border border-border/50">
-                                            <div className="mt-1 flex-shrink-0 w-5 h-5 rounded-full border-2 border-primary/30 flex items-center justify-center">
-                                                <div className="w-2 h-2 bg-primary rounded-full" />
-                                            </div>
-                                            <p className="text-sm md:text-base font-medium leading-relaxed">
-                                                {task.description}
-                                            </p>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-                        )}
-
-                        {summary && <SummaryRenderer data={summary.message} />}
-
-                        {/* Footer / Outro */}
-                        <div className="mt-20 pt-10 border-t border-border flex flex-col items-center gap-6">
-                            <p className="text-muted-foreground text-sm font-bold uppercase tracking-widest">Конец конспекта</p>
-
-                            <div className="flex flex-col items-center gap-2">
-                                <div className="px-6 py-2.5 bg-primary/10 rounded-full border border-primary/20 flex items-center gap-3  group  transition-transform cursor-default">
-                                    <Zap size={18} className="text-primary fill-primary/20" />
-                                    <span className="font-black text-primary tracking-[0.15em] text-sm uppercase">Конспект из Ирмис</span>
-                                </div>
-                            </div>
-
-                            <button
-                                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-                                className="inline-flex items-center gap-2 text-primary font-bold hover:underline mt-4"
-                            >
-                                Вернуться к началу
-                            </button>
-                        </div>
-                    </div>
-                )}
-            </article>
+                    <div className="mt-7 border-t border-border pt-4 text-sm">{publicationDetails}</div>
+                </section>
+            ) : (
+                <ReaderArticle
+                    title={title}
+                    category="Ирмис / Автоматический конспект"
+                    date={summary.message?.time}
+                    details={publicationDetails}
+                >
+                    {Array.isArray(summary.tasks) && summary.tasks.length > 0 && (
+                        <section className="mb-7 border-b border-border pb-6">
+                            <h2 className="mb-3 text-lg font-semibold">Задачи конспекта</h2>
+                            <ol className="list-decimal space-y-2 pl-6 leading-relaxed marker:font-mono marker:text-sm marker:text-primary">
+                                {summary.tasks.map(task => <li className="pl-1" key={task.id}>{task.description}</li>)}
+                            </ol>
+                        </section>
+                    )}
+                    <ReaderText data={summary.message} />
+                </ReaderArticle>
+            )}
 
             <PublishSummaryModal
                 key={uuid}
                 isOpen={modalUuid === uuid && loadedUuid === uuid}
                 onClose={() => setModalUuid('')}
                 onSuccess={() => setPublishedHere(uuid)}
-                summaryData={{
-                    uuid: uuid as string,
-                    title: summary?.name || 'AI Конспект'
-                }}
+                summaryData={{ uuid, title: summary?.name || 'AI Конспект' }}
             />
-        </div >
-    );
-}
-
-function Check({ size }: { size: number }) {
-    return (
-        <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+        </ReaderFrame>
     );
 }

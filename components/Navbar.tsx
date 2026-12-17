@@ -3,7 +3,10 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { ArrowUpRight, BookOpen, ChevronDown, CircleHelp, ClipboardCheck, FolderOpen, LogOut, Menu, Moon, Sun, UserRound, Users, Wrench, X } from 'lucide-react';
+import {
+    BookOpen, ChevronDown, CircleHelp, ClipboardCheck, FilePlus2, FolderOpen,
+    LogOut, Menu, Moon, Sun, UserRound, Users, Wrench, X,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTheme } from 'next-themes';
 import AuthModal from './AuthModal';
@@ -15,9 +18,11 @@ const primary = [
     { name: 'Инструменты', href: '/tools', icon: Wrench },
 ];
 const extra = [
+    { name: 'Добавить материал', href: '/submit', icon: FilePlus2 },
     { name: 'Проверить статус', href: '/check-status', icon: ClipboardCheck },
     { name: 'Частые вопросы', href: '/faq', icon: CircleHelp },
 ];
+const profile = { name: 'Профиль', href: '/profile', icon: UserRound };
 type User = { displayName?: string; username?: string };
 
 function isSelected(path: string, href: string) {
@@ -36,6 +41,7 @@ export default function Navbar() {
     const rootRef = useRef<HTMLElement>(null);
     const mobileButton = useRef<HTMLButtonElement>(null);
     const moreButton = useRef<HTMLButtonElement>(null);
+    const loginButton = useRef<HTMLButtonElement>(null);
     const open = expandedAt === path;
 
     useEffect(() => {
@@ -47,22 +53,39 @@ export default function Navbar() {
 
     useEffect(() => {
         if (!open) return;
-        function closeOutside(event: PointerEvent) {
-            if (event.target instanceof Node && !rootRef.current?.contains(event.target)) setExpandedAt(null);
+        function closeOutside(event: PointerEvent | FocusEvent) {
+            const panel = moreButton.current?.offsetParent ? moreButton.current.parentElement : rootRef.current;
+            if (event.target instanceof Node && !panel?.contains(event.target)) setExpandedAt(null);
         }
         function closeWithEscape(event: KeyboardEvent) {
             if (event.key !== 'Escape') return;
             setExpandedAt(null);
             const button = [mobileButton.current, moreButton.current].find(item => item?.offsetParent);
-            button?.focus();
+            button?.focus({ preventScroll: true });
         }
         document.addEventListener('pointerdown', closeOutside);
+        document.addEventListener('focusin', closeOutside);
         document.addEventListener('keydown', closeWithEscape);
         return () => {
             document.removeEventListener('pointerdown', closeOutside);
+            document.removeEventListener('focusin', closeOutside);
             document.removeEventListener('keydown', closeWithEscape);
         };
     }, [open]);
+
+    function openAuth() {
+        setExpandedAt(null);
+        setAuthOpen(true);
+    }
+
+    function closeAuth() {
+        setAuthOpen(false);
+        // Wait until the modal releases focus. The mobile sign-in button is now hidden.
+        requestAnimationFrame(() => {
+            const button = [loginButton.current, mobileButton.current].find(item => item?.offsetParent);
+            button?.focus({ preventScroll: true });
+        });
+    }
 
     async function logout() {
         setLogoutError(false);
@@ -75,12 +98,15 @@ export default function Navbar() {
         } catch { setLogoutError(true); }
     }
 
-    function navLink(item: (typeof primary)[number], className = '') {
+    function navLink(item: (typeof primary)[number], withIcon = true) {
         const selected = isSelected(path, item.href);
         const Icon = item.icon;
         return (
-            <Link key={item.href} href={item.href} className={`desk-nav-link ${className}`} aria-current={selected ? (path === item.href ? 'page' : 'location') : undefined} onClick={() => setExpandedAt(null)}>
-                <Icon size={16} aria-hidden="true" />
+            <Link key={item.href} href={item.href} className="desk-nav-link"
+                title={item === profile ? user?.displayName || user?.username : undefined}
+                aria-current={selected ? (path === item.href ? 'page' : 'location') : undefined}
+                onClick={() => setExpandedAt(null)}>
+                {withIcon && <Icon size={17} aria-hidden="true" />}
                 {item.name}
             </Link>
         );
@@ -92,38 +118,65 @@ export default function Navbar() {
             <header className="desk-header" ref={rootRef}>
                 <div className="desk-frame desk-header-inner">
                     <Link href="/" className="desk-brand" aria-label="БСС МТКП, материалы" onClick={() => setExpandedAt(null)}>
-                        <Image className="desk-mark" src="/brand/rocket.svg" alt="" width={36} height={36} unoptimized />
-                        <span><strong>БСС <span>МТКП</span></strong><small>Студенческая система</small></span>
+                        <Image className="desk-mark" src="/brand/rocket.svg" alt="" width={34} height={34} unoptimized />
+                        БСС МТКП
                     </Link>
                     <nav className="desk-desktop-nav" aria-label="Основная навигация">
-                        {primary.map(item => navLink(item))}
+                        {primary.map(item => navLink(item, false))}
                         <div className="desk-more">
-                            <button ref={moreButton} type="button" className="desk-nav-link" aria-expanded={open} aria-controls="desk-more-list" onClick={() => setExpandedAt(open ? null : path)}>Ещё <ChevronDown size={14} aria-hidden="true" /></button>
-                            <div id="desk-more-list" className="desk-more-list" hidden={!open}>{extra.map(item => navLink(item))}</div>
+                            <button ref={moreButton} type="button" className="desk-nav-link"
+                                data-current={extra.some(item => isSelected(path, item.href)) || undefined}
+                                aria-expanded={open} aria-controls="desk-more-list"
+                                onClick={() => setExpandedAt(open ? null : path)}>
+                                Ещё <ChevronDown size={15} aria-hidden="true" />
+                            </button>
+                            <div id="desk-more-list" className="desk-more-list" hidden={!open}>
+                                {extra.map(item => navLink(item))}
+                            </div>
                         </div>
                     </nav>
                     <div className="desk-actions">
-                        {user ? <>
-                            <Link href="/profile" className="desk-nav-link desk-desktop-account" title={user.displayName || user.username}><UserRound size={17} aria-hidden="true" /><span>Профиль</span></Link>
-                            <button type="button" className="desk-icon desk-desktop-account" aria-label="Выйти" onClick={logout}><LogOut size={17} /></button>
-                        </> : <button type="button" className="desk-sign-in desk-desktop-account" onClick={() => setAuthOpen(true)}>Войти <ArrowUpRight size={15} aria-hidden="true" /></button>}
-                        <button type="button" className="desk-icon desk-theme" aria-label="Переключить тему" onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}>
-                            <Moon size={18} className="desk-moon" /><Sun size={18} className="desk-sun" />
+                        <button type="button" className="desk-icon desk-theme" aria-label="Переключить тему"
+                            onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}>
+                            <Moon size={19} className="desk-moon" aria-hidden="true" />
+                            <Sun size={19} className="desk-sun" aria-hidden="true" />
                         </button>
-                        <button ref={mobileButton} type="button" className="desk-icon desk-mobile-trigger" aria-label={open ? 'Закрыть меню' : 'Открыть меню'} aria-expanded={open} aria-controls="desk-mobile-nav" onClick={() => setExpandedAt(open ? null : path)}>{open ? <X size={20} /> : <Menu size={20} />}</button>
+                        {user ? (
+                            <div className="desk-desktop-account">
+                                {navLink(profile)}
+                                <button type="button" className="desk-icon" aria-label="Выйти" onClick={logout}>
+                                    <LogOut size={17} aria-hidden="true" />
+                                </button>
+                            </div>
+                        ) : (
+                            <button ref={loginButton} type="button" className="desk-sign-in desk-desktop-account" onClick={openAuth}>Войти</button>
+                        )}
+                        <button ref={mobileButton} type="button" className="desk-icon desk-mobile-trigger"
+                            aria-label={open ? 'Закрыть меню' : 'Открыть меню'} aria-expanded={open}
+                            aria-controls="desk-mobile-nav" onClick={() => setExpandedAt(open ? null : path)}>
+                            {open ? <X size={21} aria-hidden="true" /> : <Menu size={21} aria-hidden="true" />}
+                        </button>
                     </div>
                 </div>
-                <nav id="desk-mobile-nav" className="desk-mobile-nav desk-frame" hidden={!open} aria-label="Основная навигация">
-                    {primary.map(item => navLink(item))}
-                    {extra.map(item => navLink(item))}
-                    <div className="desk-mobile-account">{user ? <>
-                        <Link className="desk-nav-link" href="/profile" onClick={() => setExpandedAt(null)}><UserRound size={16} />Профиль</Link>
-                        <button className="desk-nav-link" type="button" onClick={logout}><LogOut size={16} />Выйти</button>
-                    </> : <button type="button" className="desk-sign-in" onClick={() => { setExpandedAt(null); setAuthOpen(true); }}>Войти <ArrowUpRight size={15} /></button>}</div>
+                <nav id="desk-mobile-nav" className="desk-mobile-nav" hidden={!open} aria-label="Основная навигация">
+                    <div className="desk-mobile-links desk-frame">
+                        {primary.map(item => navLink(item))}
+                        {extra.map(item => navLink(item))}
+                        <div className="desk-mobile-account">
+                            {user ? (
+                                <>
+                                    {navLink(profile)}
+                                    <button className="desk-nav-link" type="button" onClick={logout}>
+                                        <LogOut size={17} aria-hidden="true" />Выйти
+                                    </button>
+                                </>
+                            ) : <button type="button" className="desk-sign-in" onClick={openAuth}>Войти</button>}
+                        </div>
+                    </div>
                 </nav>
                 {logoutError && <p className="desk-frame desk-logout-error" role="alert">Не удалось выйти. Попробуй ещё раз.</p>}
             </header>
-            <AuthModal isOpen={authOpen} onClose={() => setAuthOpen(false)} onSuccess={(data) => {
+            <AuthModal isOpen={authOpen} onClose={closeAuth} onSuccess={(data) => {
                 localStorage.setItem('bss_user', JSON.stringify(data));
                 setUser(data);
                 window.location.reload();

@@ -4,7 +4,7 @@
   "description": "Единая точка входа для студентов МТКП: конспекты, преподаватели, инструменты.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f6f5ee",
+  "background_color": "#f8f7f2",
   "theme_color": "#2045c8",
   "icons": [
     {
