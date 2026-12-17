@@ -43,25 +43,21 @@ export async function GET(
         );
     }
 
-    const { response } = result;
-
-    if (!response.ok) {
+    const { status, payload } = result;
+    if (!payload) {
         return NextResponse.json(
             {
-                error: response.status === 404 ? 'Summary not found' : 'Irmis API error',
-                upstreamStatus: response.status,
+                error: status === 404 ? 'Summary not found' : 'Irmis API error',
+                upstreamStatus: status,
             },
-            { status: mapUpstreamStatus(response.status), headers: NO_STORE }
+            { status: mapUpstreamStatus(status), headers: NO_STORE }
         );
     }
 
     // Forward the payload verbatim, but only the content type - upstream
     // cookies and cache directives stay out of the browser.
-    const body = await response.text();
-    const contentType = response.headers.get('content-type') || 'application/json';
-
-    return new NextResponse(body, {
+    return new NextResponse(payload.body, {
         status: 200,
-        headers: { 'Content-Type': contentType, ...NO_STORE },
+        headers: { 'Content-Type': payload.contentType || 'application/json', ...NO_STORE },
     });
 }

@@ -35,10 +35,10 @@ export async function GET(request: Request) {
     try {
         const prisma = (await import('@/lib/prisma')).default;
         if (view === 'subjects') {
-            const rows = await prisma.material.findMany({
+            // Group in PostgreSQL so repeated subjects don't cross into Prisma.
+            const rows = await prisma.material.groupBy({
+                by: ['subject'],
                 where,
-                distinct: ['subject'],
-                select: { subject: true },
                 orderBy: { subject: 'asc' },
             });
             const subjects = new Map<string, string>();

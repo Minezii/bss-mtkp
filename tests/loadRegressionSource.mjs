@@ -24,3 +24,11 @@ export async function summaryPublication() {
     return import(await moduleUrl(new URL('../lib/summaryPublication.ts', import.meta.url),
         output => output.replace(/from ['"]@\/lib\/irmis['"]/, `from ${JSON.stringify(irmis)}`)));
 }
+
+export async function irmisSummaryRoute() {
+    const irmis = await moduleUrl(new URL('../lib/irmis.ts', import.meta.url));
+    return import(await moduleUrl(new URL('../app/api/summaries/[uuid]/route.ts', import.meta.url),
+        output => output
+            .replace(/from ['"]@\/lib\/irmis['"]/, `from ${JSON.stringify(irmis)}`)
+            .replace(/from ['"]next\/server['"]/, `from ${JSON.stringify(import.meta.resolve('next/server.js'))}`)));
+}

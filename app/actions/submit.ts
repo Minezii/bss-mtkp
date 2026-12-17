@@ -4,7 +4,7 @@ import prisma from '@/lib/prisma';
 import { put } from '@vercel/blob';
 import { nanoid } from 'nanoid';
 
-import { getSubmissionFileExtension, MAX_SUBMISSION_FILE_SIZE } from '@/lib/submissionFile';
+import { EMPTY_SUBMISSION_FILE_ERROR, getSubmissionFileExtension, isEmptySubmissionAttachment, MAX_SUBMISSION_FILE_SIZE } from '@/lib/submissionFile';
 
 export async function submitAction(formData: FormData) {
     try {
@@ -25,6 +25,8 @@ export async function submitAction(formData: FormData) {
 
         if (link && type === 'tool') {
             fileUrl = link;
+        } else if (isEmptySubmissionAttachment(file)) {
+            return { error: EMPTY_SUBMISSION_FILE_ERROR, errorCode: 'empty_attachment' as const };
         } else if (file && file.size > 0 && file.name && file.name !== 'undefined') {
             if (file.size > MAX_SUBMISSION_FILE_SIZE) {
                 return { error: 'Файл слишком большой. Максимум 20 МБ.' };

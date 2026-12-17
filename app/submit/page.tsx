@@ -5,7 +5,7 @@ import Link from 'next/link';
 import LegalLinks from '@/components/LegalLinks';
 import { submitAction } from '@/app/actions/submit';
 import FlowHeading from '@/components/FlowHeading';
-import { getSubmissionFileExtension, MAX_SUBMISSION_FILE_SIZE, submissionFileAccept } from '@/lib/submissionFile';
+import { EMPTY_SUBMISSION_FILE_ERROR, getSubmissionFileExtension, isEmptySubmissionAttachment, MAX_SUBMISSION_FILE_SIZE, submissionFileAccept } from '@/lib/submissionFile';
 
 const types = {
     material: { label: 'Конспект', title: 'Название конспекта', example: 'Лекция по ТОЭ №3', detail: 'Укажи предмет и тему. При желании прикрепи файл.', icon: BookOpen },
@@ -41,7 +41,8 @@ export default function SubmitPage() {
         if (!chosen) return;
         // The File lives only in this page; native file inputs cannot be repopulated after a switch.
         input.value = '';
-        if (chosen.size > MAX_SUBMISSION_FILE_SIZE) updateDraft({ file: null, fileError: 'Файл слишком большой. Максимум 20 МБ.' });
+        if (isEmptySubmissionAttachment(chosen)) updateDraft({ file: null, fileError: EMPTY_SUBMISSION_FILE_ERROR });
+        else if (chosen.size > MAX_SUBMISSION_FILE_SIZE) updateDraft({ file: null, fileError: 'Файл слишком большой. Максимум 20 МБ.' });
         else if (!getSubmissionFileExtension(chosen.name)) updateDraft({ file: null, fileError: 'Неподдерживаемый формат. Выбери другой файл, например PDF, DOCX или PNG.' });
         else updateDraft({ file: chosen, fileError: '' });
     }
@@ -75,6 +76,7 @@ export default function SubmitPage() {
         try {
             const result = await submitAction(formData);
             if (result.success && result.checkId) setCheckId(result.checkId);
+            else if (result.errorCode === 'empty_attachment') updateDraft({ file: null, fileError: EMPTY_SUBMISSION_FILE_ERROR });
             else setError('Не удалось отправить заявку. Проверь данные и попробуй ещё раз.');
         } catch {
             setError('Не удалось отправить заявку. Проверь подключение и попробуй ещё раз.');

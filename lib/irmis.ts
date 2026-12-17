@@ -13,7 +13,7 @@ export const SUMMARY_UUID_RE =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type IrmisResult =
-    | { ok: true; response: Response }
+    | { ok: true; status: number; payload: { body: string; contentType: string | null } | null }
     | { ok: false; reason: 'timeout' | 'network'; error: unknown };
 
 let warnedAboutBaseUrl = false;
@@ -50,9 +50,9 @@ function resolveTimeoutMs(): number {
 }
 
 /**
- * Perform a request against the Irmis API. Never throws: network failures and
- * timeouts come back as `{ ok: false }` so callers can map them to a status
- * code without guessing at error shapes.
+ * Read a successful reply within one upstream deadline, including its body.
+ * Network failures and timeouts come back as `{ ok: false }`. Error-page
+ * bodies are discarded; callers only need the upstream status.
  */
 export async function irmisFetch(path: string, init: RequestInit = {}): Promise<IrmisResult> {
     const url = `${resolveBaseUrl()}/${path.replace(/^\/+/, '')}`;
@@ -72,7 +72,16 @@ export async function irmisFetch(path: string, init: RequestInit = {}): Promise<
             signal: controller.signal,
             headers: { Accept: 'application/json', ...init.headers },
         });
-        return { ok: true, response };
+        if (!response.ok) {
+            void response.body?.cancel().catch(() => undefined);
+            return { ok: true, status: response.status, payload: null };
+        }
+        const body = await response.text();
+        return {
+            ok: true,
+            status: response.status,
+            payload: { body, contentType: response.headers.get('content-type') },
+        };
     } catch (error) {
         return { ok: false, reason: timedOut ? 'timeout' : 'network', error };
     } finally {

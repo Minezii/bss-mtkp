@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { put } from '@vercel/blob';
 import { nanoid } from 'nanoid';
 
-import { getSubmissionFileExtension, MAX_SUBMISSION_FILE_SIZE } from '@/lib/submissionFile';
+import { EMPTY_SUBMISSION_FILE_ERROR, getSubmissionFileExtension, isEmptySubmissionAttachment, MAX_SUBMISSION_FILE_SIZE } from '@/lib/submissionFile';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,6 +22,10 @@ export async function POST(request: Request) {
 
         if (!type || !title || !content) {
             return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
+        }
+
+        if (isEmptySubmissionAttachment(file)) {
+            return NextResponse.json({ error: EMPTY_SUBMISSION_FILE_ERROR }, { status: 400 });
         }
 
         let fileUrl: string | null = null;
