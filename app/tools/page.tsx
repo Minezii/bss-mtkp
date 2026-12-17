@@ -1,296 +1,97 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import {
-    Calculator,
-    Type,
-    Terminal,
-    Atom,
-    PlusCircle,
-    Zap,
-    ChevronRight,
-    RefreshCcw,
-    GraduationCap,
-    Clock,
-    Plus,
-    Trash2
-} from 'lucide-react';
+import { useState, useEffect, useCallback } from 'react';
+import { ArrowRight, ArrowUpRight, Calculator, ChevronRight, Clock3, Plus, X } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { resolveStoredLink } from '@/lib/materialLink';
+import FlowHeading from '@/components/FlowHeading';
 
-
-const baseCategories = [
-    { title: 'Математика', icon: Calculator, color: 'bg-blue-500/10 text-blue-500 shadow-[0_0_15px_-3px_rgba(59,130,246,0.3)]' },
-    { title: 'Работа с текстом', icon: Type, color: 'bg-emerald-500/10 text-emerald-500 shadow-[0_0_15px_-3px_rgba(16,185,129,0.3)]' },
-    { title: 'Программирование', icon: Terminal, color: 'bg-orange-500/10 text-orange-500 shadow-[0_0_15px_-3px_rgba(249,115,22,0.3)]' },
-    { title: 'Естественные науки', icon: Atom, color: 'bg-purple-500/10 text-purple-500 shadow-[0_0_15px_-3px_rgba(168,85,247,0.3)]' }
+type Tool = { id: number; name: string; url: string; desc: string; category?: string };
+const builtin = [
+    { href: '/tools/graph-calc', label: 'Графики функций', desc: 'Построй несколько функций на одной системе координат' },
+    { href: '/tools/spell-check', label: 'Проверка орфографии', desc: 'Найди опечатки в тексте перед сдачей' },
 ];
 
 export default function ToolsPage() {
-    const [tools, setTools] = useState<any[]>([]);
-    const [loading, setLoading] = useState(true);
-    const router = useRouter();
-
-
-    // GPA Calculator State
-    const [grades, setGrades] = useState<number[]>([5, 4, 5]);
-    const [newGrade, setNewGrade] = useState<string>('');
-
-    // Session Countdown State (Target: May 20, 2026 as example)
-    const [timeLeft, setTimeLeft] = useState<{ days: number; hours: number }>({ days: 0, hours: 0 });
-
-    const fetchTools = async () => {
-        setLoading(true);
+    const [tools, setTools] = useState<Tool[]>([]);
+    const [load, setLoad] = useState<'pending' | 'done' | 'error'>('pending');
+    const [grades, setGrades] = useState<number[]>([]);
+    const [newGrade, setNewGrade] = useState('5');
+    const fetchTools = useCallback(async () => {
+        setLoad('pending');
         try {
             const res = await fetch('/api/tools');
-            if (res.ok) {
-                const data = await res.json();
-                setTools(data);
-            }
-        } catch (err) {
-            console.error(err);
-        } finally {
-            setLoading(false);
+            if (!res.ok) throw new Error();
+            const data = await res.json();
+            if (!Array.isArray(data)) throw new Error();
+            setTools(data);
+            setLoad('done');
+        } catch {
+            setLoad('error');
         }
-    };
-
-    useEffect(() => {
-        fetchTools();
-
-        // Calculate countdown
-        const target = new Date('2026-05-20T00:00:00');
-        const now = new Date();
-        const diff = target.getTime() - now.getTime();
-        const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-        const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-        setTimeLeft({ days: Math.max(0, days), hours: Math.max(0, hours) });
     }, []);
+    useEffect(() => { void fetchTools(); }, [fetchTools]);
 
-    const addGrade = () => {
-        const val = parseInt(newGrade);
-        if (val >= 2 && val <= 5) {
-            setGrades([...grades, val]);
-            setNewGrade('');
-        }
-    };
-
-    const removeGrade = (index: number) => {
-        setGrades(grades.filter((_, i) => i !== index));
-    };
-
-    const avgGPA = (grades.reduce((a, b) => a + b, 0) / (grades.length || 1)).toFixed(2);
-
-    const categorizedTools = baseCategories.map(cat => ({
-        ...cat,
-        tools: tools.filter(t => t.category === cat.title)
-    }));
+    const byCategory = new Map<string, Tool[]>();
+    for (const tool of tools) {
+        const link = resolveStoredLink(tool.url);
+        if (link.kind === 'internal' && builtin.some(t => t.href === link.href)) continue;
+        const key = tool.category?.trim() || 'Другое';
+        byCategory.set(key, [...(byCategory.get(key) ?? []), tool]);
+    }
+    const average = grades.length ? (grades.reduce((a, b) => a + b, 0) / grades.length).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—';
 
     return (
-        <div className="space-y-12 pb-20">
-            <header className="space-y-4">
-                <div className="inline-flex items-center gap-2 bg-primary/10 text-primary px-3 py-1 rounded-full text-xs font-black uppercase tracking-widest border border-primary/20">
-                    <Zap size={14} fill="currentColor" />
-                    Powered by БСС
+        <div className="space-y-10">
+            <FlowHeading label="Практикум" title="Инструменты">Графики, правописание, расчёты и сервисы для учёбы.</FlowHeading>
+            <section aria-labelledby="builtin-tools" className="space-y-4">
+                <h2 id="builtin-tools" className="font-mono text-xs font-semibold uppercase tracking-widest text-muted-foreground">01 / Встроенные инструменты</h2>
+                <div className="grid gap-3 sm:grid-cols-2">
+                    {builtin.map(item => (
+                        <Link className="flex items-start justify-between gap-4 rounded-xl border border-border bg-card p-5 hover:border-primary" key={item.href} href={item.href}>
+                            <span><span className="block text-lg font-semibold">{item.label}</span><span className="mt-1 block text-sm text-muted-foreground">{item.desc}</span></span>
+                            <ArrowRight className="shrink-0 text-primary" size={22} />
+                        </Link>
+                    ))}
                 </div>
-                <h1 className="text-4xl md:text-6xl font-black tracking-tight bg-gradient-to-r from-primary to-indigo-500 bg-clip-text text-transparent">
-                    Инструментарий
-                </h1>
-                <p className="text-muted-foreground text-lg max-w-2xl leading-relaxed">
-                    Собрали всё самое нужное для учебы: от сложных решалок до полезных калькуляторов.
-                </p>
-            </header>
-
-            {/* Interactive Widgets Grid */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                {/* GPA Calculator Widget */}
-                <div className="lg:col-span-2 bg-card border border-border rounded-[2.5rem] p-8 shadow-xl relative overflow-hidden group">
-                    <div className="absolute top-0 right-0 p-8 opacity-5 group-hover:scale-110 transition-transform duration-500">
-                        <GraduationCap size={120} />
+            </section>
+            <section aria-labelledby="desk-tools" className="space-y-4">
+                <h2 id="desk-tools" className="font-mono text-xs font-semibold uppercase tracking-widest text-muted-foreground">02 / Рабочий стол</h2>
+                <div className="grid gap-3 md:grid-cols-[2fr_1fr]">
+                    <div className="rounded-xl border border-border bg-card p-5 sm:p-6">
+                        <h3 className="flex items-center gap-2 text-xl font-semibold"><Calculator size={20} className="text-primary" /> Средний балл</h3>
+                        <form className="mt-5 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); setGrades(prev => [...prev, Number(newGrade)]); }}>
+                            <label className="grid gap-1 text-sm font-medium">Оценка<select className="h-11 w-24 rounded-lg border border-border bg-background px-3" value={newGrade} onChange={e => setNewGrade(e.target.value)}>{[5, 4, 3, 2].map(g => <option key={g}>{g}</option>)}</select></label>
+                            <button className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-4 font-medium text-primary-foreground"><Plus size={16} /> Добавить</button>
+                        </form>
+                        {!!grades.length && <div className="mt-4 flex flex-wrap gap-2">{grades.map((grade, index) => <button type="button" aria-label={`Удалить оценку ${grade} (номер ${index + 1})`} key={index} onClick={() => setGrades(prev => prev.filter((_, i) => i !== index))} className="inline-flex min-h-11 items-center gap-3 rounded-lg border border-border px-3 hover:border-primary">{grade}<X size={14} /></button>)}</div>}
+                        <div className="mt-5 flex items-center justify-between gap-4 border-t border-border pt-4"><span className="text-sm text-muted-foreground">{grades.length ? 'Средний балл' : 'Добавь первую оценку'}</span><output aria-label="Средний балл" className="text-3xl font-semibold tabular-nums text-primary">{average}</output></div>
                     </div>
-
-                    <div className="relative z-10 space-y-6">
-                        <div className="flex items-center gap-3">
-                            <div className="p-3 bg-primary/10 text-primary rounded-2xl">
-                                <Calculator size={24} />
-                            </div>
-                            <div>
-                                <h2 className="text-2xl font-black">Калькулятор Ср. Балла</h2>
-                                <p className="text-sm text-muted-foreground">Твой путь к повышенной стипендии</p>
-                            </div>
-                        </div>
-
-                        <div className="flex flex-wrap gap-2">
-                            {grades.map((g, i) => (
-                                <button
-                                    key={i}
-                                    onClick={() => removeGrade(i)}
-                                    className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold text-lg transition-all hover:scale-110 hover:shadow-lg ${g === 5 ? 'bg-emerald-500 text-white' :
-                                        g === 4 ? 'bg-blue-500 text-white' :
-                                            g === 3 ? 'bg-orange-500 text-white' : 'bg-red-500 text-white'
-                                        }`}
-                                >
-                                    {g}
-                                </button>
-                            ))}
-                            <div className="flex gap-2 items-center ml-2 border-l border-border pl-4">
-                                <input
-                                    type="number"
-                                    min="2"
-                                    max="5"
-                                    value={newGrade}
-                                    onChange={(e) => setNewGrade(e.target.value)}
-                                    placeholder="2-5"
-                                    className="w-16 h-10 bg-secondary rounded-xl px-3 outline-none focus:ring-2 ring-primary/50 text-center font-bold"
-                                    onKeyPress={(e) => e.key === 'Enter' && addGrade()}
-                                />
-                                <button
-                                    onClick={addGrade}
-                                    className="p-2.5 bg-primary text-primary-foreground rounded-xl hover:bg-primary/90 transition-colors"
-                                >
-                                    <Plus size={20} />
-                                </button>
-                            </div>
-                        </div>
-
-                        <div className="pt-4 flex items-end justify-between border-t border-border">
-                            <div className="space-y-1">
-                                <div className="text-4xl font-black text-primary">{avgGPA}</div>
-                                <div className="text-xs uppercase tracking-widest font-black text-muted-foreground">Текущий средний балл</div>
-                            </div>
-                            <div className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest ${parseFloat(avgGPA) >= 4.5 ? 'bg-emerald-500/20 text-emerald-500 border border-emerald-500/20' :
-                                parseFloat(avgGPA) >= 4.0 ? 'bg-blue-500/20 text-blue-500 border border-blue-500/20' :
-                                    'bg-orange-500/20 text-orange-500 border border-orange-500/20'
-                                }`}>
-                                {parseFloat(avgGPA) >= 4.5 ? 'Отлично' : parseFloat(avgGPA) >= 4.0 ? 'Хорошо' : 'Нужно поднажать'}
-                            </div>
-                        </div>
+                    <div className="rounded-xl border border-border bg-secondary p-5 sm:p-6">
+                        <h3 className="flex items-center gap-2 text-xl font-semibold"><Clock3 size={20} className="text-primary" /> Сессия</h3>
+                        <p className="mt-4 text-sm leading-relaxed text-muted-foreground">В БСС пока нет подтверждённой даты начала сессии. Проверь расписание своей группы.</p>
                     </div>
                 </div>
-
-                {/* Session Countdown Widget */}
-                <div className="bg-primary text-primary-foreground rounded-[2.5rem] p-8 shadow-2xl relative overflow-hidden flex flex-col justify-between group">
-                    <div className="absolute top-0 right-0 p-8 opacity-10 group-hover:rotate-12 transition-transform duration-500">
-                        <Clock size={100} />
-                    </div>
-
-                    <div className="space-y-6 relative z-10">
-                        <div className="flex items-center gap-3">
-                            <div className="p-2 bg-white/20 rounded-xl">
-                                <Zap size={20} fill="currentColor" />
-                            </div>
-                            <h2 className="font-black text-xl">До сессии</h2>
-                        </div>
-                        <div className="flex items-baseline gap-2">
-                            <span className="text-6xl font-black tabular-nums">XX</span>
-                            <span className="text-xl font-medium opacity-80">дней</span>
-                        </div>
-                        <p className="text-sm font-medium opacity-70">
-                            Копи конспекты и готовь зачетку, <br />дата скоро будет.
-                        </p>
-                    </div>
-
-                    <div className="mt-8 relative z-10">
-                        <div className="w-full h-2 bg-white/20 rounded-full overflow-hidden">
-                            <div
-                                className="h-full bg-white transition-all duration-1000"
-                                style={{ width: `0%` }}
-                            />
-                        </div>
-                    </div>
+            </section>
+            <section aria-labelledby="tool-list" className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                    <h2 id="tool-list" className="font-mono text-xs font-semibold uppercase tracking-widest text-muted-foreground">03 / Каталог сервисов</h2>
+                    <Link href="/submit?type=tool" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary hover:underline"><Plus size={16} /> Предложить сервис</Link>
                 </div>
-            </div>
-
-            {/* Existing Tools List */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 pt-12">
-                {loading ? (
-                    <div className="col-span-full flex flex-col items-center justify-center py-20 text-muted-foreground group">
-                        <RefreshCcw size={48} className="animate-spin mb-4 text-primary" />
-                        <p className="font-bold">Настраиваем оборудование...</p>
+                {load === 'pending' && <p role="status" className="rounded-xl border border-border p-5 text-muted-foreground">Загружаем каталог…</p>}
+                {load === 'error' && <div role="alert" className="rounded-xl border border-border p-5">Не удалось загрузить каталог. <button onClick={fetchTools} className="font-semibold text-primary underline">Повторить</button></div>}
+                {load === 'done' && !byCategory.size && <p className="rounded-xl border border-border p-5 text-muted-foreground">Других инструментов пока нет.</p>}
+                {[...byCategory].map(([category, items]) => (
+                    <div key={category} className="rounded-xl border border-border bg-card">
+                        <h3 className="border-b border-border px-5 py-3 text-sm font-semibold">{category}</h3>
+                        <ul className="divide-y divide-border">{items.map(tool => {
+                            const link = resolveStoredLink(tool.url);
+                            const contents = <><span className="min-w-0 break-words"><span className="block font-semibold">{tool.name}</span><span className="mt-1 block text-sm text-muted-foreground">{tool.desc}</span></span>{(link.kind === 'internal' || link.kind === 'summary') ? <ChevronRight className="shrink-0 text-primary" size={18} /> : link.kind === 'external' ? <ArrowUpRight className="shrink-0 text-primary" size={18} /> : <small className="shrink-0 text-muted-foreground">Нет ссылки</small>}</>;
+                            const style = 'flex items-center justify-between gap-4 px-5 py-4';
+                            return <li key={tool.id ?? tool.name}>{(link.kind === 'internal' || link.kind === 'summary') ? <Link className={style + ' hover:bg-secondary'} href={link.href}>{contents}</Link> : link.kind === 'external' ? <a className={style + ' hover:bg-secondary'} href={link.href} target="_blank" rel="noopener noreferrer">{contents}<span className="sr-only"> (откроется в новой вкладке)</span></a> : <div className={style}>{contents}</div>}</li>;
+                        })}</ul>
                     </div>
-                ) : (
-                    categorizedTools.map((category) => {
-                        const Icon = category.icon;
-                        return (
-                            <section key={category.title} className="space-y-4">
-                                <div className="flex items-center gap-3">
-                                    <div className={`p-2 rounded-lg ${category.color}`}>
-                                        <Icon size={24} />
-                                    </div>
-                                    <h2 className="text-2xl font-bold">{category.title}</h2>
-                                </div>
-
-                                <div className="grid grid-cols-1 gap-3">
-                                    {category.tools.map((tool: any) => {
-                                        const link = resolveStoredLink(tool.url);
-                                        const openable = link.kind === 'internal' || link.kind === 'external';
-
-                                        return (
-                                            <div
-                                                key={tool.name}
-                                                onClick={() => {
-                                                    if (link.kind === 'internal') {
-                                                        router.push(link.href);
-                                                        return;
-                                                    }
-                                                    if (link.kind === 'external') {
-                                                        window.open(link.href, '_blank', 'noopener,noreferrer');
-                                                    }
-                                                    // Placeholders like `[attached: file.pdf]` are not locations.
-                                                }}
-                                                className={`group flex items-center justify-between p-5 bg-card border border-border rounded-2xl transition-all ${openable
-                                                    ? 'hover:border-primary/40 hover:shadow-xl cursor-pointer'
-                                                    : 'opacity-60 cursor-not-allowed'}`}
-                                            >
-                                                <div className="space-y-1">
-                                                    <div className="flex items-center gap-2">
-                                                        <h3 className={`text-lg font-bold transition-colors ${openable ? 'group-hover:text-primary' : ''}`}>{tool.name}</h3>
-                                                        {link.kind === 'internal' && (
-                                                            <span className="bg-primary/10 text-primary text-[10px] font-black uppercase px-2 py-0.5 rounded-md border border-primary/20">
-                                                                Авторский
-                                                            </span>
-                                                        )}
-                                                        {!openable && (
-                                                            <span className="bg-secondary text-muted-foreground text-[10px] font-black uppercase px-2 py-0.5 rounded-md border border-border">
-                                                                Нет ссылки
-                                                            </span>
-                                                        )}
-                                                    </div>
-                                                    <p className="text-xs text-muted-foreground leading-relaxed">{tool.desc}</p>
-                                                </div>
-                                                {openable && (
-                                                    <ChevronRight size={18} className="text-muted-foreground group-hover:text-primary group-hover:translate-x-1 transition-all" />
-                                                )}
-                                            </div>
-                                        );
-                                    })}
-                                    {category.tools.length === 0 && (
-                                        <div className="p-4 bg-secondary/30 border border-dashed border-border rounded-2xl text-center text-xs text-muted-foreground italic">
-                                            Пока пусто. Есть идеи?
-                                        </div>
-                                    )}
-                                </div>
-                            </section>
-                        );
-                    })
-                )}
-            </div>
-
-            {/* Suggest Tool CTA */}
-            <section className="bg-card rounded-[2.5rem] p-8 md:p-12 border border-border flex flex-col md:flex-row items-center justify-between gap-8 mt-16 shadow-lg shadow-black/5">
-                <div className="space-y-3 text-center md:text-left">
-                    <h2 className="text-3xl font-black">Знаешь крутой сервис?</h2>
-                    <p className="text-muted-foreground">
-                        Если ты пользуешься удобной софтиной или сайтом, который помогает в учебе — поделись с остальными!
-                    </p>
-                </div>
-                <Link
-                    href="/submit"
-                    className="bg-primary text-primary-foreground px-8 py-4 rounded-2xl font-black flex items-center gap-3 hover:scale-105 transition-all shadow-xl shadow-primary/30 whitespace-nowrap active:scale-95"
-                >
-                    <PlusCircle size={24} />
-                    Предложить свой инструмент
-                </Link>
+                ))}
             </section>
         </div>
     );

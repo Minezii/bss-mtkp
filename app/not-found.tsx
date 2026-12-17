@@ -1,9 +1,13 @@
+import Link from 'next/link';
+import { ArrowLeft } from 'lucide-react';
+
 export default function NotFound() {
     return (
-        <div style={{ padding: '2rem', textAlign: 'center' }}>
-            <h1>Страница не найдена (404)</h1>
-            <p>Next.js не смог найти этот маршрут.</p>
-            <a href="/">На главную</a>
-        </div>
+        <section className="desk-missing">
+            <p className="desk-eyebrow">Ошибка 404</p>
+            <h1>Страница не найдена</h1>
+            <p>Проверь ссылку или вернись к каталогу учебных материалов.</p>
+            <Link href="/" className="desk-sign-in"><ArrowLeft size={16} aria-hidden="true" />К материалам</Link>
+        </section>
     );
 }

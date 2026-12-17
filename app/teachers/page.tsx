@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Search, Star, MessageSquare, Filter, User, RefreshCcw, ThumbsUp } from 'lucide-react';
+import { Search, Star, MessageSquare, Filter, User, ThumbsUp } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import StarRating from '@/components/StarRating';
 import ReviewModal from '@/components/ReviewModal';
@@ -28,6 +28,7 @@ export default function TeachersPage() {
     const router = useRouter();
     const [teachers, setTeachers] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
 
     const [user, setUser] = useState<any>(null);
@@ -38,14 +39,15 @@ export default function TeachersPage() {
 
     const fetchTeachers = async () => {
         setLoading(true);
+        setLoadError(false);
         try {
             const res = await fetch('/api/teachers');
-            if (res.ok) {
-                const data = await res.json();
-                setTeachers(data);
-            }
-        } catch (err) {
-            console.error(err);
+            if (!res.ok) throw new Error("teachers");
+            const data = await res.json();
+            if (!Array.isArray(data)) throw new Error("teachers");
+            setTeachers(data);
+        } catch {
+            setLoadError(true);
         } finally {
             setLoading(false);
         }
@@ -53,8 +55,10 @@ export default function TeachersPage() {
 
     useEffect(() => {
         fetchTeachers();
-        const savedUser = localStorage.getItem('bss_user');
-        if (savedUser) setUser(JSON.parse(savedUser));
+        try {
+            const savedUser = localStorage.getItem('bss_user');
+            if (savedUser) setUser(JSON.parse(savedUser));
+        } catch { /* Invalid cache is treated as signed out. */ }
     }, []);
 
     const handleRateClick = (teacher: any) => {
@@ -78,23 +82,25 @@ export default function TeachersPage() {
     });
 
     return (
-        <div className="space-y-10">
-            <header className="space-y-4">
-                <h1 className="text-4xl font-extrabold tracking-tight">Преподаватели МТКП</h1>
+        <div className="space-y-5 md:space-y-7">
+            <header className="space-y-2 border-b border-border pb-4 md:pb-6">
+                <p className="text-xs font-bold uppercase tracking-widest text-primary">БСС МТКП / Справочник</p>
+                <h1 className="text-3xl sm:text-5xl font-semibold tracking-tight">Преподаватели</h1>
                 <p className="text-muted-foreground text-lg max-w-2xl">
-                    Честные отзывы и независимые оценки студентов. Оставь свой отзыв, чтобы помочь остальным.
+                    Найди преподавателя по имени или предмету и почитай отзывы.
                 </p>
             </header>
 
-            <div className="flex flex-col md:flex-row gap-4 justify-between items-center sticky top-16 md:top-20 z-40 bg-background/80 backdrop-blur-md py-4 transition-all -mx-4 px-4 md:mx-0 md:px-0 border-b border-border/50 md:border-none">
+            <div className="flex items-center">
                 <div className="relative w-full md:max-w-md">
                     <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" size={20} />
                     <input
                         type="text"
-                        placeholder="Поиск преподавателя..."
+                        aria-label="Поиск по имени или предмету"
+                        placeholder="Имя или предмет"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        className="w-full bg-secondary border-none rounded-2xl py-4 pl-12 pr-4 focus:ring-2 focus:ring-primary outline-none transition-all shadow-sm"
+                        className="w-full bg-card border border-input rounded-xl py-3 pl-12 pr-4 focus:ring-2 focus:ring-primary outline-none transition-all shadow-sm"
                     />
                 </div>
 
@@ -102,19 +108,25 @@ export default function TeachersPage() {
 
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 md:gap-8">
                 {loading ? (
-                    <div className="col-span-full flex flex-col items-center justify-center py-20 text-muted-foreground group">
-                        <RefreshCcw size={48} className="animate-spin mb-4 text-primary" />
-                        <p className="font-bold">Ведём опрос студентов...</p>
+                    <div className="col-span-full rounded-xl border border-border bg-card p-5 text-muted-foreground" role="status">
+                        <p className="text-sm">Загружаем преподавателей…</p>
+                        <div aria-hidden className="mt-4 h-6 w-2/3 rounded bg-muted" />
+                        <div aria-hidden className="mt-3 h-4 w-1/3 rounded bg-muted" />
+                    </div>
+                ) : loadError ? (
+                    <div className="col-span-full flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-4 py-3 text-sm" role="status">
+                        <p>Не удалось загрузить список преподавателей.</p>
+                        <button className="min-h-11 font-bold text-primary underline" onClick={fetchTeachers} type="button">Повторить</button>
                     </div>
                 ) : (
                     filteredTeachers.map((teacher) => (
                         <div
                             key={teacher.id}
-                            className="bg-card border border-border rounded-3xl p-5 md:p-8 hover:shadow-2xl transition-all relative overflow-hidden group"
+                            className="bg-card border border-border rounded-xl p-5 md:p-8 transition-all relative overflow-hidden group"
                         >
                             <div className="flex flex-col sm:flex-row gap-6 relative z-10">
                                 <div className="flex-shrink-0 flex justify-center sm:block">
-                                    <div className="w-24 h-24 md:w-32 md:h-32 bg-secondary rounded-2xl flex items-center justify-center text-muted-foreground group-hover:bg-primary/5 transition-colors overflow-hidden border border-border">
+                                    <div className="w-24 h-24 md:w-32 md:h-32 bg-secondary rounded-xl flex items-center justify-center text-muted-foreground group-hover:bg-primary/5 transition-colors overflow-hidden border border-border">
                                         {teacher.imageUrl ? (
                                             <img src={teacher.imageUrl} alt={teacher.name} className="w-full h-full object-cover" />
                                         ) : (
@@ -136,6 +148,7 @@ export default function TeachersPage() {
                                         ))}
                                     </div>
 
+                                    {teacher.reviewsCount > 0 && (
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4 pt-4 border-t border-border/50">
                                         <RatingBar label="Строгость на парах" value={teacher.lecturesRating} />
                                         <RatingBar label="Строгость на сессии" value={teacher.examsRating} />
@@ -143,7 +156,10 @@ export default function TeachersPage() {
                                         <RatingBar label="Справедливость" value={teacher.fairnessRating} />
                                     </div>
 
-                                    <div className="flex items-center justify-between pt-6">
+                                    )}
+
+                                    <div className="flex flex-wrap gap-3 items-center justify-between pt-4">
+                                        {teacher.reviewsCount > 0 ? (
                                         <div className="flex flex-col gap-1">
                                             <div className="flex items-center gap-2">
                                                 <StarRating rating={Math.round(teacher.overallRating)} size={18} />
@@ -152,17 +168,21 @@ export default function TeachersPage() {
                                             <span className="text-xs text-muted-foreground font-bold uppercase">Общий рейтинг</span>
                                         </div>
 
+                                        ) : <p className="text-sm text-muted-foreground">Пока нет отзывов</p>}
+
                                         <div className="flex items-center gap-2">
                                             <button
                                                 onClick={() => handleCommentsClick(teacher)}
-                                                className="flex items-center gap-1.5 px-3 py-1.5 bg-secondary rounded-xl text-muted-foreground text-sm font-bold hover:bg-secondary/80 transition-colors active:scale-95"
+                                                aria-label={`Отзывы: ${teacher.name}, всего ${teacher.reviewsCount}`}
+                                                className="flex min-h-11 items-center gap-1.5 px-3 py-1.5 bg-secondary rounded-xl text-muted-foreground text-sm font-bold hover:bg-secondary/80 transition-colors "
                                             >
                                                 <MessageSquare size={16} />
                                                 {teacher.reviewsCount}
                                             </button>
                                             <button
                                                 onClick={() => handleRateClick(teacher)}
-                                                className="bg-primary text-primary-foreground px-6 py-2.5 rounded-xl font-bold text-sm hover:opacity-90 transition-all active:scale-95 shadow-lg shadow-primary/20"
+                                                aria-label={`Оценить: ${teacher.name}`}
+                                                className="min-h-11 bg-primary text-primary-foreground px-6 py-2.5 rounded-xl font-bold text-sm hover:opacity-90 transition-all   "
                                             >
                                                 Оценить
                                             </button>
@@ -171,9 +191,9 @@ export default function TeachersPage() {
                                 </div>
                             </div>
 
-                            {teacher.overallRating >= 4.5 && (
-                                <div className="absolute top-0 right-0">
-                                    <div className="bg-gradient-to-br from-yellow-300 via-yellow-400 to-amber-500 text-amber-950 px-5 py-2 rounded-bl-[2rem] font-black text-[10px] uppercase tracking-widest shadow-xl flex items-center gap-1.5 border-l border-b border-white/20">
+                            {teacher.reviewsCount > 0 && teacher.overallRating >= 4.5 && (
+                                <div className="flex justify-end pt-4">
+                                    <div className="bg-primary/10 text-primary px-5 py-2 rounded-bl-lg font-black text-[10px] uppercase tracking-widest  flex items-center gap-1.5 border-l border-b border-white/20">
                                         <Star size={12} fill="currentColor" />
                                         ТОП
                                     </div>
@@ -184,8 +204,8 @@ export default function TeachersPage() {
                 )}
             </div>
 
-            {!loading && filteredTeachers.length === 0 && (
-                <div className="text-center py-24 bg-secondary/50 rounded-3xl border-2 border-dashed border-border">
+            {!loading && !loadError && filteredTeachers.length === 0 && (
+                <div className="text-center py-24 bg-secondary/50 rounded-xl border-2 border-dashed border-border">
                     <p className="text-muted-foreground text-lg">Преподаватель не найден. Попробуйте уточнить поиск.</p>
                 </div>
             )}

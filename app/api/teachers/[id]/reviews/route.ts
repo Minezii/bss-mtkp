@@ -1,15 +1,16 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
+import { inReviewTransaction, publicReview, refreshTeacherReviewStats } from '@/lib/reviewVisibility';
 
 export async function GET(
     request: Request,
-    { params }: { params: { id: string } }
+    { params }: { params: Promise<{ id: string }> }
 ) {
     try {
-        const teacherId = parseInt(params.id);
+        const teacherId = parseInt((await params).id);
         const reviews = await prisma.review.findMany({
-            where: { teacherId },
+            where: { teacherId, ...publicReview },
             include: {
                 user: {
                     select: { username: true, displayName: true, group: true, avatarUrl: true }
@@ -26,10 +27,10 @@ export async function GET(
 
 export async function POST(
     request: Request,
-    { params }: { params: { id: string } }
+    { params }: { params: Promise<{ id: string }> }
 ) {
     try {
-        const teacherId = parseInt(params.id);
+        const teacherId = parseInt((await params).id);
         const user = await getCurrentUser();
 
         if (!user) {
@@ -57,56 +58,15 @@ export async function POST(
 
         const userId = user.id;
 
-        // Upsert review
-        await prisma.review.upsert({
-            where: {
-                userId_teacherId: { userId, teacherId }
-            },
-            update: {
-                content,
-                rating: avgRating,
-                lecturesRating,
-                examsRating,
-                clarityRating,
-                fairnessRating,
-                isRecommended
-            },
-            create: {
-                userId,
-                teacherId,
-                content,
-                rating: avgRating,
-                lecturesRating,
-                examsRating,
-                clarityRating,
-                fairnessRating,
-                isRecommended
-            }
-        });
-
-        // Recalculate teacher ratings
-        const stats = await prisma.review.aggregate({
-            where: { teacherId },
-            _avg: {
-                rating: true,
-                lecturesRating: true,
-                examsRating: true,
-                clarityRating: true,
-                fairnessRating: true
-            },
-            _count: { _all: true }
-        });
-
-        await prisma.teacher.update({
-            where: { id: teacherId },
-            data: {
-                overallRating: stats._avg?.rating || 0,
-                lecturesRating: stats._avg?.lecturesRating || 0,
-                examsRating: stats._avg?.examsRating || 0,
-                clarityRating: stats._avg?.clarityRating || 0,
-                fairnessRating: stats._avg?.fairnessRating || 0,
-                reviewsCount: stats._count?._all || 0
-            }
+        await inReviewTransaction(async (tx) => {
+            const data = { content, rating: avgRating, lecturesRating, examsRating, clarityRating, fairnessRating, isRecommended };
+            // Never overwrite hiddenAt here: editing a hidden review does not republish it.
+            await tx.review.upsert({
+                where: { userId_teacherId: { userId, teacherId } },
+                update: data,
+                create: { userId, teacherId, ...data },
+            });
+            await refreshTeacherReviewStats(tx, teacherId);
         });
 
         return NextResponse.json({ success: true });

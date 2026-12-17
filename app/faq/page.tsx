@@ -1,7 +1,6 @@
-'use client';
-
-import { HelpCircle, Calendar, DollarSign, Info, ChevronDown } from 'lucide-react';
-import { useState } from 'react';
+import { ChevronDown, ArrowRight } from 'lucide-react';
+import Link from 'next/link';
+import FlowHeading from '@/components/FlowHeading';
 
 const scholarshipSchedule = [
     { month: 'Январь', range: '02.02.2026 – 13.02.2026' },
@@ -37,88 +36,43 @@ const faqs = [
     }
 ];
 
-const AccordionItem = ({ question, answer }: { question: string, answer: string }) => {
-    const [isOpen, setIsOpen] = useState(false);
+export default function FAQPage() {
     return (
-        <div className="border border-border rounded-2xl overflow-hidden bg-card transition-all">
-            <button
-                onClick={() => setIsOpen(!isOpen)}
-                className="w-full p-5 flex items-center justify-between text-left hover:bg-secondary/50 transition-colors"
-            >
-                <span className="font-bold text-lg">{question}</span>
-                <ChevronDown className={`transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`} />
-            </button>
-            <div className={`transition-all duration-300 ease-in-out ${isOpen ? 'max-h-96 opacity-100' : 'max-h-0 opacity-0'} overflow-hidden`}>
-                <div className="p-5 pt-0 text-muted-foreground leading-relaxed">
-                    {answer}
-                </div>
+        <div className="space-y-7">
+            <FlowHeading label="Справочная" title="Помощь студенту">Как пользоваться БСС, предложить материал и найти график стипендии.</FlowHeading>
+            <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                <section className="space-y-4" aria-labelledby="faq-questions">
+                    <h2 id="faq-questions" className="text-xl font-semibold">Частые вопросы</h2>
+                    <div className="divide-y divide-border rounded-xl border border-border bg-card">
+                        {faqs.map((item, index) => (
+                            <details key={item.q} className="group px-4 sm:px-5">
+                                <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 font-semibold [&::-webkit-details-marker]:hidden">
+                                    <span className="font-mono text-xs font-medium text-primary">{String(index + 1).padStart(2, '0')}</span>
+                                    <span className="flex-1">{item.q}</span>
+                                    <ChevronDown className="shrink-0 text-muted-foreground group-open:rotate-180" size={17} />
+                                </summary>
+                                <p className="whitespace-pre-line pb-4 pl-7 text-sm leading-relaxed text-muted-foreground">{item.a}</p>
+                            </details>
+                        ))}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+                        <Link href="/submit" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary hover:underline">Новая заявка <ArrowRight size={16} /></Link>
+                        <Link href="/check-status" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary hover:underline">Статус заявок <ArrowRight size={16} /></Link>
+                    </div>
+                </section>
+                <section className="rounded-xl border border-border bg-card px-4 py-5 sm:px-5" aria-labelledby="scholarship">
+                    <h2 id="scholarship" className="text-xl font-semibold">Стипендия</h2>
+                    <p className="mt-1 text-sm text-muted-foreground">Ориентировочный график выплат на 2026 год</p>
+                    <table className="mt-4 w-full text-sm">
+                        <caption className="sr-only">График выплат на 2026 год</caption>
+                        <thead><tr className="border-b border-border text-left text-xs text-muted-foreground"><th className="pb-2 pr-2" scope="col">Месяц</th><th className="pb-2" scope="col">Период зачисления</th></tr></thead>
+                        <tbody className="divide-y divide-border">{scholarshipSchedule.map(item => (
+                            <tr key={item.month}><th className="py-2 pr-3 text-left font-medium" scope="row">{item.month}</th><td className="py-2 tabular-nums text-muted-foreground">{item.range}</td></tr>
+                        ))}</tbody>
+                    </table>
+                    <p className="mt-4 border-t border-border pt-3 text-xs leading-relaxed text-muted-foreground">Если выплата задерживается, обратись в бухгалтерию.</p>
+                </section>
             </div>
         </div>
     );
-};
-
-export default function FAQPage() {
-    return (
-        <div className="max-w-4xl mx-auto space-y-12 pb-20">
-            <header className="space-y-4 text-center py-10">
-                <div className="inline-flex items-center gap-2 px-4 py-2 bg-primary/10 text-primary rounded-full font-bold text-sm uppercase tracking-widest mb-4">
-                    <HelpCircle size={18} />
-                    Помощь студенту
-                </div>
-                <h1 className="text-4xl md:text-5xl font-black tracking-tight">Часто задаваемые вопросы</h1>
-                <p className="text-muted-foreground text-lg max-w-2xl mx-auto">
-                    Здесь собраны ответы на самые популярные вопросы студентов и важные графики выплат.
-                </p>
-            </header>
-
-            {/* Scholarship Schedule Section */}
-            <section className="space-y-6">
-                <div className="flex items-center gap-3 mb-4">
-                    <div className="p-2.5 bg-green-500/10 text-green-500 rounded-xl">
-                        <DollarSign size={24} />
-                    </div>
-                    <h2 className="text-2xl font-bold">График выплаты стипендии (2026)</h2>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {scholarshipSchedule.map((item, idx) => (
-                        <div key={idx} className="flex items-center justify-between p-4 bg-card border border-border rounded-2xl hover:border-primary/50 transition-colors group">
-                            <div className="flex items-center gap-3">
-                                <Calendar size={18} className="text-muted-foreground group-hover:text-primary transition-colors" />
-                                <span className="font-bold">{item.month}</span>
-                            </div>
-                            <div className="text-sm font-mono bg-secondary px-3 py-1 rounded-lg">
-                                {item.range}
-                            </div>
-                        </div>
-                    ))}
-                </div>
-
-                <div className="p-4 bg-primary/5 border border-primary/20 rounded-2xl flex items-start gap-4">
-                    <Info className="text-primary shrink-0 mt-0.5" size={20} />
-                    <p className="text-sm text-muted-foreground">
-                        <span className="font-bold text-primary">Обратите внимание:</span> Указанные даты являются ориентировочными сроками зачисления средств на банковские карты. В случае задержек обращайтесь в бухгалтерию.
-                    </p>
-                </div>
-            </section>
-
-            {/* General FAQ Section */}
-            <section className="space-y-6">
-                <div className="flex items-center gap-3 mb-4">
-                    <div className="p-2.5 bg-primary/10 text-primary rounded-xl">
-                        <MessageSquare size={24} />
-                    </div>
-                    <h2 className="text-2xl font-bold">Общие вопросы</h2>
-                </div>
-
-                <div className="space-y-4">
-                    {faqs.map((faq, idx) => (
-                        <AccordionItem key={idx} question={faq.q} answer={faq.a} />
-                    ))}
-                </div>
-            </section>
-        </div>
-    );
 }
-
-import { MessageSquare } from 'lucide-react';

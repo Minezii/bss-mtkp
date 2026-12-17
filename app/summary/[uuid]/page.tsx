@@ -1,15 +1,12 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import {
-    ArrowLeft,
     Share2,
     Globe,
-    Send,
     BookOpen,
     RefreshCcw,
-    Sparkles,
     ArrowRight,
     ListChecks,
     ChevronLeft,
@@ -30,6 +27,9 @@ export default function SummaryPage() {
     const [isPublished, setIsPublished] = useState(false);
     const [justPublished, setJustPublished] = useState(false);
     const [checkingStatus, setCheckingStatus] = useState(true);
+    const [shareStatus, setShareStatus] = useState('');
+    const [shareBusy, setShareBusy] = useState(false);
+    const shareLock = useRef(false);
 
     useEffect(() => {
         if (uuid) {
@@ -73,22 +73,36 @@ export default function SummaryPage() {
     };
 
     const handleShare = async () => {
+        if (shareLock.current) return;
+        shareLock.current = true;
+        setShareBusy(true);
+        setShareStatus('');
+        const url = new URL(window.location.pathname, window.location.origin).href;
         try {
-            await navigator.share({
-                title: 'Конспект МТКП',
-                url: window.location.href
-            });
-        } catch (err) {
-            // Fallback to clipboard
-            navigator.clipboard.writeText(window.location.href);
-            alert('Ссылка скопирована в буфер обмена!');
+            if (typeof navigator.share === 'function') {
+                try {
+                    await navigator.share({ title: 'Конспект МТКП', url });
+                    return;
+                } catch (error) {
+                    if (error instanceof Error && error.name === 'AbortError') return;
+                    setShareStatus('Не удалось открыть меню. Ссылку можно скопировать из адресной строки.');
+                    return;
+                }
+            }
+            await navigator.clipboard.writeText(url);
+            setShareStatus('Ссылка скопирована.');
+        } catch {
+            setShareStatus('Не удалось скопировать ссылку. Скопируй её из адресной строки.');
+        } finally {
+            shareLock.current = false;
+            setShareBusy(false);
         }
     };
 
     return (
         <div className="min-h-screen bg-background pb-20">
             {/* Header / Navigation */}
-            <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-md border-b border-border">
+            <header className=" bg-card border-b border-border">
                 <div className="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between">
                     <button
                         onClick={() => router.back()}
@@ -103,35 +117,38 @@ export default function SummaryPage() {
                             <button
                                 onClick={() => setIsPublishModalOpen(true)}
                                 disabled={loading || !summary}
-                                className="p-3 rounded-2xl border-2 border-primary bg-primary text-primary-foreground transition-all flex items-center gap-2 font-bold text-sm hover:scale-105 active:scale-95 shadow-lg shadow-primary/20"
+                                aria-label="Опубликовать конспект на сайте"
+                                className="min-h-11 p-3 rounded-xl border-2 border-primary bg-primary text-primary-foreground transition-all flex items-center gap-2 font-bold text-sm    "
                             >
-                                <Globe size={20} />
+                                <Globe size={20} aria-hidden="true" />
                                 <span className="hidden md:inline">На сайт для всех</span>
                             </button>
                         )}
 
                         <button
                             onClick={handleShare}
-                            className="p-3 bg-secondary rounded-2xl border-2 border-transparent hover:border-primary/20 transition-all text-secondary-foreground"
-                            title="Поделиться"
+                            disabled={shareBusy}
+                            aria-label="Поделиться ссылкой"
+                            className="min-h-11 p-3 bg-secondary rounded-xl border-2 border-transparent hover:border-primary/20 transition-all text-secondary-foreground"
                         >
-                            <Share2 size={24} />
+                            <Share2 size={20} aria-hidden="true" />
                         </button>
                     </div>
                 </div>
+                <p role="status" className={shareStatus ? "mx-auto max-w-4xl px-4 pb-3 text-sm text-muted-foreground" : "sr-only"}>{shareStatus}</p>
                 {justPublished && (
-                    <div className="max-w-4xl mx-auto px-4 mb-8 p-4 bg-green-500/10 border border-green-500/20 rounded-3xl text-green-500 animate-in slide-in-from-top-4 duration-500 flex items-center justify-center gap-3 font-bold">
+                    <div className="max-w-4xl mx-auto px-4 mb-8 p-4 bg-green-500/10 border border-green-500/20 rounded-xl text-green-500 animate-in slide-in-from-top-4 duration-500 flex items-center justify-center gap-3 font-bold">
                         <Check size={20} />
                         Конспект теперь доступен всем на главной странице!
                     </div>
                 )}
             </header>
 
-            <main className="max-w-4xl mx-auto px-4 pt-12">
+            <article className="max-w-3xl mx-auto px-1 pt-6 sm:pt-10">
                 {loading ? (
                     <div className="flex flex-col items-center justify-center py-20 animate-pulse text-muted-foreground">
                         <RefreshCcw size={48} className="animate-spin mb-4 text-primary" />
-                        <p className="font-bold text-lg">Генерируем красоту...</p>
+                        <p className="font-bold text-lg">Загружаем конспект…</p>
                         <p className="text-sm">Это может занять пару секунд</p>
                     </div>
                 ) : error ? (
@@ -139,21 +156,19 @@ export default function SummaryPage() {
                         <div className="w-16 h-16 bg-destructive/10 text-destructive rounded-full flex items-center justify-center mb-6">
                             <ArrowRight size={32} className="rotate-180" />
                         </div>
-                        <h2 className="text-2xl font-black mb-2">Конспект не найден</h2>
+                        <h1 className="text-2xl font-bold mb-2">Не удалось открыть конспект</h1>
                         <p className="text-muted-foreground mb-8">
                             {error}
                         </p>
-                        <button
-                            onClick={() => router.push('/summaries')}
-                            className="bg-primary text-primary-foreground px-8 py-4 rounded-2xl font-bold flex items-center gap-2 hover:scale-105 transition-all"
-                        >
-                            Попробовать другой
-                        </button>
+                        <div className="flex flex-wrap justify-center gap-2">
+                            <button onClick={fetchSummary} className="min-h-11 rounded-lg bg-primary px-4 font-bold text-primary-foreground">Повторить загрузку</button>
+                            <button onClick={() => router.push('/summaries')} className="min-h-11 rounded-lg border border-input px-4 font-bold">Другая ссылка</button>
+                        </div>
                     </div>
                 ) : (
-                    <div className="animate-in fade-in slide-in-from-bottom-4 duration-700">
+                    <div className="">
                         <h1
-                            className="text-3xl md:text-5xl font-black mb-4 leading-tight ce-header"
+                            className="text-3xl md:text-5xl font-semibold break-words mb-4 leading-tight ce-header"
                             style={{ fontFamily: 'Inter, var(--font-inter), sans-serif' }}
                         >
                             {summary?.name}
@@ -164,33 +179,24 @@ export default function SummaryPage() {
                                 <BookOpen size={14} />
                                 Автоматический конспект
                             </span>
-                            <span className="flex items-center gap-1.5 py-1.5 px-3 bg-secondary rounded-full text-primary">
-                                <Sparkles size={14} />
-                                AI Generated
-                            </span>
-                            <span className="flex items-center gap-1.5 py-1.5 px-3 bg-secondary rounded-full">
-                                <Clock size={14} />
-                                {new Date(summary.message?.time || Date.now()).toLocaleDateString('ru-RU')}
-                            </span>
+                            {summary.message?.time && !Number.isNaN(new Date(summary.message.time).valueOf()) && (
+                                <span className="flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1.5">
+                                    <Clock size={14} aria-hidden="true" />
+                                    {new Date(summary.message.time).toLocaleDateString('ru-RU')}
+                                </span>
+                            )}
                         </div>
-
-                        {/* Title from root JSON */}
-                        {summary.name && (
-                            <h1 className="text-4xl md:text-5xl font-black mb-12 tracking-tight leading-tight">
-                                {summary.name}
-                            </h1>
-                        )}
 
                         {/* Tasks Section */}
                         {summary.tasks && summary.tasks.length > 0 && (
-                            <div className="mb-12 p-8 bg-primary/5 border border-primary/10 rounded-3xl space-y-6">
+                            <div className="mb-12 p-8 bg-primary/5 border border-primary/10 rounded-xl space-y-6">
                                 <h2 className="text-xl font-bold flex items-center gap-2">
                                     <ListChecks size={24} className="text-primary" />
                                     Задачи конспекта
                                 </h2>
                                 <div className="space-y-4">
                                     {summary.tasks.map((task: any) => (
-                                        <div key={task.id} className="flex items-start gap-3 bg-background/50 p-4 rounded-2xl border border-border/50">
+                                        <div key={task.id} className="flex items-start gap-3 bg-background/50 p-4 rounded-xl border border-border/50">
                                             <div className="mt-1 flex-shrink-0 w-5 h-5 rounded-full border-2 border-primary/30 flex items-center justify-center">
                                                 <div className="w-2 h-2 bg-primary rounded-full" />
                                             </div>
@@ -210,9 +216,9 @@ export default function SummaryPage() {
                             <p className="text-muted-foreground text-sm font-bold uppercase tracking-widest">Конец конспекта</p>
 
                             <div className="flex flex-col items-center gap-2">
-                                <div className="px-6 py-2.5 bg-[#5865F2]/10 rounded-full border border-[#5865F2]/20 flex items-center gap-3 shadow-lg shadow-[#5865F2]/5 group hover:scale-105 transition-transform cursor-default">
-                                    <Zap size={18} className="text-[#5865F2] fill-[#5865F2]/20" />
-                                    <span className="font-black text-[#5865F2] tracking-[0.15em] text-sm uppercase">POWERED BY ИРМИС</span>
+                                <div className="px-6 py-2.5 bg-primary/10 rounded-full border border-primary/20 flex items-center gap-3  group  transition-transform cursor-default">
+                                    <Zap size={18} className="text-primary fill-primary/20" />
+                                    <span className="font-black text-primary tracking-[0.15em] text-sm uppercase">Конспект из Ирмис</span>
                                 </div>
                             </div>
 
@@ -225,7 +231,7 @@ export default function SummaryPage() {
                         </div>
                     </div>
                 )}
-            </main>
+            </article>
 
             <PublishSummaryModal
                 isOpen={isPublishModalOpen}

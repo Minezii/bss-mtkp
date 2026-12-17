@@ -90,24 +90,24 @@ export default function MaterialPage() {
 
     return (
         <div className="min-h-screen bg-background pb-20">
-            <div className="h-16 md:h-20" />
 
-            <main className="max-w-4xl mx-auto px-6 pt-12">
+
+            <article className="max-w-3xl mx-auto pt-3 sm:pt-8">
                 <button
                     onClick={() => router.back()}
-                    className="group mb-12 flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors"
+                    className="group mb-5 flex min-h-11 items-center gap-2 text-muted-foreground hover:text-foreground transition-colors"
                 >
                     <ChevronLeft size={20} className="group-hover:-translate-x-1 transition-transform" />
                     <span>Назад к каталогу</span>
                 </button>
 
-                <div className="mb-16 space-y-6">
-                    <div className="inline-flex items-center gap-2 px-4 py-2 bg-primary/10 text-primary rounded-full font-bold text-xs uppercase tracking-widest border border-primary/20">
+                <div className="mb-8 space-y-4 border-b border-border pb-6 sm:mb-10">
+                    <div className="inline-flex items-center gap-2 px-4 py-2 bg-primary/10 text-primary rounded-md font-bold text-xs uppercase tracking-widest border border-primary/20">
                         <BookOpen size={14} />
                         {material.category || 'Конспект'}
                     </div>
 
-                    <h1 className="text-4xl md:text-6xl font-black tracking-tight leading-tight">
+                    <h1 className="text-3xl md:text-5xl font-semibold break-words tracking-tight leading-tight">
                         {material.title}
                     </h1>
 
@@ -135,9 +135,9 @@ export default function MaterialPage() {
                             download={downloadFilename}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="group flex items-center gap-4 p-6 bg-primary/5 border border-primary/10 rounded-3xl hover:bg-primary/10 hover:border-primary/20 transition-all"
+                            className="group flex items-center gap-4 p-6 bg-primary/5 border border-primary/10 rounded-xl hover:bg-primary/10 hover:border-primary/20 transition-all"
                         >
-                            <div className="p-3 bg-primary text-primary-foreground rounded-2xl shrink-0 shadow-lg shadow-primary/20 group-hover:scale-110 transition-transform">
+                            <div className="p-3 bg-primary text-primary-foreground rounded-xl shrink-0   group-hover:scale-110 transition-transform">
                                 <Download size={22} />
                             </div>
                             <div className="min-w-0 flex-1">
@@ -154,8 +154,8 @@ export default function MaterialPage() {
                 )}
 
                 {attachedName && !hasDownloadableFile && (
-                    <div className="mb-12 p-6 bg-secondary/30 border border-border rounded-3xl flex items-start gap-4">
-                        <div className="p-3 bg-primary text-primary-foreground rounded-2xl shrink-0">
+                    <div className="mb-12 p-6 bg-secondary/30 border border-border rounded-xl flex items-start gap-4">
+                        <div className="p-3 bg-primary text-primary-foreground rounded-xl shrink-0">
                             <FileText size={22} />
                         </div>
                         <div className="min-w-0">
@@ -168,20 +168,20 @@ export default function MaterialPage() {
                 )}
 
                 {material.content ? (
-                    <div className="prose prose-invert max-w-none">
+                    <div className="prose max-w-none break-words">
                         <SummaryRenderer data={parseMarkdownToBlocks(material.content)} />
                     </div>
                 ) : !attachedName && !hasDownloadableFile ? (
                     <p className="text-muted-foreground">У этого конспекта пока нет содержимого для просмотра.</p>
                 ) : null}
 
-                <div className="mt-20 pt-12 border-t border-border flex flex-col md:flex-row items-center justify-between gap-8">
+                <div className="mt-10 pt-6 border-t border-border flex flex-col md:flex-row items-center justify-between gap-8">
                     <div className="space-y-1 text-center md:text-left">
                         <h3 className="text-lg font-bold">Понравился конспект?</h3>
                         <p className="text-sm text-muted-foreground">Поделись ссылкой со своими друзьями и одногруппниками!</p>
                     </div>
                 </div>
-            </main>
+            </article>
         </div>
     );
 }

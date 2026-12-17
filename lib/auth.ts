@@ -1,21 +1,6 @@
-import { SignJWT, jwtVerify } from 'jose';
+import { signSession, verifySession } from './sessionToken';
 import { cookies } from 'next/headers';
 import crypto from 'crypto';
-
-const JWT_SECRET = process.env.JWT_SECRET;
-if (!JWT_SECRET && process.env.NODE_ENV === 'production') {
-    throw new Error('CRITICAL: JWT_SECRET environment variable is missing!');
-}
-
-const encoder = new TextEncoder();
-const SECRET = encoder.encode(JWT_SECRET || 'temp_dev_secret_only_for_local_development');
-
-export interface JWTPayload {
-    id: number;
-    username: string;
-    displayName: string;
-    role: 'student' | 'admin';
-}
 
 /**
  * Hash a password using PBKDF2
@@ -84,33 +69,8 @@ export async function comparePassword(password: string, storedHash: string): Pro
 
 
 
-/**
- * Sign a JWT token
- */
-export async function signToken(payload: JWTPayload): Promise<string> {
-    return new Promise((resolve, reject) => {
-        new SignJWT(payload)
-            .setProtectedHeader({ alg: 'HS256' })
-            .setIssuedAt()
-            .setExpirationTime('30d')
-            .sign(SECRET)
-            .then(resolve)
-            .catch(reject);
-    });
-}
-
-/**
- * Verify a JWT token
- */
-export async function verifyToken(token: string): Promise<JWTPayload | null> {
-    try {
-        const { payload } = await jwtVerify(token, SECRET);
-        return payload as unknown as JWTPayload;
-    } catch {
-        return null;
-    }
-}
-
+export const signToken = signSession;
+export const verifyToken = verifySession;
 
 /**
  * Get current user from cookies
@@ -119,5 +79,6 @@ export async function getCurrentUser() {
     const cookieStore = await cookies();
     const token = cookieStore.get('student_token')?.value;
     if (!token) return null;
-    return verifyToken(token);
+    const session = await verifyToken(token);
+    return session?.role === 'student' ? session : null;
 }

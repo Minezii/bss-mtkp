@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { User, Camera, Image as ImageIcon, Save, Lock, ArrowLeft, Loader2, CheckCircle2, AlertCircle, X, ExternalLink, Quote } from 'lucide-react';
+import { User, Camera, Image as ImageIcon, Save, Lock, Loader2, CheckCircle2, AlertCircle, X, ExternalLink, Quote } from 'lucide-react';
 import Link from 'next/link';
 
 export default function ProfilePage() {
@@ -154,30 +154,22 @@ export default function ProfilePage() {
 
     return (
         <div className="max-w-4xl mx-auto space-y-8 pb-20 animate-in fade-in duration-500">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <Link href="/" className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors group">
-                    <ArrowLeft size={20} className="group-hover:-translate-x-1 transition-transform" />
-                    <span className="font-bold">На главную</span>
-                </Link>
-                <div className="flex flex-col md:flex-row items-center gap-3 md:gap-4">
-                    <Link
-                        href={`/profile/${user?.username}`}
-                        className="w-full md:w-auto flex items-center justify-center gap-2 px-6 py-3 bg-secondary hover:bg-muted text-foreground rounded-2xl text-xs font-bold transition-all active:scale-95 border border-border/50 shadow-sm"
-                    >
-                        <ExternalLink size={14} />
-                        Посмотреть свой профиль
-                    </Link>
-                    <div className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-50">
-                        Настройки аккаунта v1.0.0
-                    </div>
+            <header className="flex flex-wrap items-end justify-between gap-5 border-b border-border pb-6">
+                <div>
+                    <p className="mb-2 font-mono text-xs font-semibold tracking-widest text-primary">БСС МТКП / АККАУНТ</p>
+                    <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">Настройки профиля</h1>
+                    <p className="mt-2 text-sm text-muted-foreground">Оформление, личные данные и пароль</p>
                 </div>
-            </div>
+                {user?.username && <Link href={`/profile/${user.username}`} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-semibold hover:bg-secondary">
+                    Публичный профиль <ExternalLink size={16} aria-hidden />
+                </Link>}
+            </header>
 
             {/* Profile Header (Banner & Avatar) */}
             <section className="relative">
                 {/* Banner */}
                 <div
-                    className="h-48 md:h-64 w-full rounded-[2.5rem] bg-secondary relative overflow-hidden cursor-pointer border-4 border-transparent hover:border-primary/20 transition-all group/banner"
+                    className="h-36 md:h-44 w-full rounded-xl bg-secondary relative overflow-hidden cursor-pointer border-4 border-transparent hover:border-primary/20 transition-all group/banner"
                     onClick={() => bannerInputRef.current?.click()}
                     onDragOver={(e) => e.preventDefault()}
                     onDrop={(e) => {
@@ -188,7 +180,7 @@ export default function ProfilePage() {
                 >
                     {bannerPreview ? (
                         <div className="relative w-full h-full">
-                            <img src={bannerPreview} alt="Banner" className="w-full h-full object-cover" />
+                            <img src={bannerPreview} alt="" className="w-full h-full object-cover" />
                             <button
                                 onClick={(e) => {
                                     e.stopPropagation();
@@ -219,9 +211,9 @@ export default function ProfilePage() {
                 />
 
                 {/* Avatar Overlay */}
-                <div className="absolute -bottom-16 left-1/2 -translate-x-1/2 md:left-12 md:translate-x-0">
+                <div className="absolute top-28 sm:top-24 md:top-32 left-4 md:left-6">
                     <div
-                        className="w-32 h-32 md:w-40 md:h-40 rounded-full bg-card border-4 border-background shadow-2xl relative overflow-hidden cursor-pointer group/avatar"
+                        className="size-20 sm:size-24 rounded-xl bg-card border-4 border-background  relative overflow-hidden cursor-pointer group/avatar"
                         onClick={(e) => {
                             e.stopPropagation();
                             avatarInputRef.current?.click();
@@ -236,7 +228,7 @@ export default function ProfilePage() {
                     >
                         {avatarPreview ? (
                             <div className="relative w-full h-full">
-                                <img src={avatarPreview} alt="Avatar" className="w-full h-full object-cover" />
+                                <img src={avatarPreview} alt="" className="w-full h-full object-cover" />
                                 <button
                                     onClick={(e) => {
                                         e.stopPropagation();
@@ -266,22 +258,26 @@ export default function ProfilePage() {
                         onChange={(e) => e.target.files?.[0] && handleFileUpload(e.target.files[0], 'avatar')}
                     />
                 </div>
+                <div className="mt-3 flex flex-wrap justify-end gap-2 pl-28">
+                    <button type="button" className="min-h-11 rounded-lg border border-border bg-card px-3 text-sm hover:bg-secondary" onClick={() => avatarInputRef.current?.click()}>Сменить фото</button>
+                    <button type="button" className="min-h-11 rounded-lg border border-border bg-card px-3 text-sm hover:bg-secondary" onClick={() => bannerInputRef.current?.click()}>Сменить обложку</button>
+                </div>
             </section>
 
-            <div className="pt-20 md:pt-16 grid grid-cols-1 md:grid-cols-3 gap-8">
+            <div className="pt-7 grid grid-cols-1 md:grid-cols-3 gap-8">
                 {/* Profile Edit Form */}
                 <div className="md:col-span-2 space-y-6">
-                    <div className="bg-card border border-border rounded-[2rem] p-8 shadow-xl space-y-6">
+                    <div className="bg-card border border-border rounded-xl p-5 sm:p-7 space-y-6">
                         <div className="flex items-center gap-3 border-b border-border pb-4">
                             <div className="p-2 bg-primary/10 text-primary rounded-xl">
                                 <User size={20} />
                             </div>
-                            <h2 className="text-xl font-black">Личные данные</h2>
+                            <h2 className="text-xl font-bold">Личные данные</h2>
                         </div>
 
                         <form onSubmit={handleUpdateProfile} className="space-y-4">
                             <div className="space-y-2">
-                                <label className="text-xs font-black uppercase tracking-widest text-muted-foreground ml-1">Имя пользователя (Никнейм)</label>
+                                <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Имя пользователя (Никнейм)</label>
                                 <input
                                     type="text"
                                     value={username}
@@ -292,13 +288,13 @@ export default function ProfilePage() {
                             </div>
 
                             <div className="space-y-2">
-                                <label className="text-xs font-black uppercase tracking-widest text-muted-foreground ml-1">О себе (Цитата)</label>
+                                <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">О себе (Цитата)</label>
                                 <div className="relative">
                                     <Quote className="absolute left-6 top-6 text-muted-foreground opacity-30" size={24} />
                                     <textarea
                                         value={quote}
                                         onChange={(e) => setQuote(e.target.value)}
-                                        className="w-full bg-secondary border-none rounded-3xl py-6 pl-16 pr-6 focus:ring-2 focus:ring-primary outline-none font-medium text-sm min-h-[120px] resize-none"
+                                        className="w-full bg-secondary border-none rounded-xl py-6 pl-16 pr-6 focus:ring-2 focus:ring-primary outline-none font-medium text-sm min-h-[120px] resize-none"
                                         placeholder="Расскажите немного о себе или оставьте крутую цитату..."
                                     />
                                 </div>
@@ -307,7 +303,7 @@ export default function ProfilePage() {
                             <button
                                 type="submit"
                                 disabled={saving}
-                                className="w-full bg-primary text-primary-foreground py-4 rounded-2xl font-black flex items-center justify-center gap-2 hover:scale-[1.02] active:scale-95 transition-all shadow-xl shadow-primary/20 disabled:opacity-50"
+                                className="w-full bg-primary text-primary-foreground py-4 rounded-2xl font-bold flex items-center justify-center gap-2  active:scale-95 transition-all   disabled:opacity-50"
                             >
                                 {saving ? <Loader2 className="animate-spin" /> : <Save size={20} />}
                                 Сохранить изменения
@@ -326,17 +322,17 @@ export default function ProfilePage() {
 
                 {/* Password Change Form */}
                 <div className="space-y-6">
-                    <div className="bg-card border border-border rounded-[2rem] p-8 shadow-xl space-y-6">
+                    <div className="bg-card border border-border rounded-xl p-5 sm:p-7 space-y-6">
                         <div className="flex items-center gap-3 border-b border-border pb-4">
                             <div className="p-2 bg-primary/10 text-primary rounded-xl">
                                 <Lock size={20} />
                             </div>
-                            <h2 className="text-xl font-black">Безопасность</h2>
+                            <h2 className="text-xl font-bold">Безопасность</h2>
                         </div>
 
                         <form onSubmit={handleChangePassword} className="space-y-4">
                             <div className="space-y-2">
-                                <label className="text-xs font-black uppercase tracking-widest text-muted-foreground ml-1">Текущий пароль</label>
+                                <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Текущий пароль</label>
                                 <input
                                     type="password"
                                     value={currentPassword}
@@ -345,7 +341,7 @@ export default function ProfilePage() {
                                 />
                             </div>
                             <div className="space-y-2">
-                                <label className="text-xs font-black uppercase tracking-widest text-muted-foreground ml-1">Новый пароль</label>
+                                <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Новый пароль</label>
                                 <input
                                     type="password"
                                     value={newPassword}
@@ -354,7 +350,7 @@ export default function ProfilePage() {
                                 />
                             </div>
                             <div className="space-y-2">
-                                <label className="text-xs font-black uppercase tracking-widest text-muted-foreground ml-1">Повторите новый пароль</label>
+                                <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Повторите новый пароль</label>
                                 <input
                                     type="password"
                                     value={confirmPassword}

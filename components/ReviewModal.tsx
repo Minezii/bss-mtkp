@@ -1,5 +1,7 @@
 'use client';
 
+import DeskDialog from './DeskDialog';
+
 import { useState, useEffect } from 'react';
 import { X, ThumbsUp, ThumbsDown } from 'lucide-react';
 import StarRating from './StarRating';
@@ -102,26 +104,19 @@ export default function ReviewModal({ teacherId, teacherName, isOpen, onClose, o
     };
 
     const RatingField = ({ label, value, onChange }: { label: string, value: number, onChange: (v: number) => void }) => (
-        <div className="flex flex-col gap-2">
-            <span className="text-sm font-bold text-muted-foreground uppercase tracking-wider">{label}</span>
-            <StarRating rating={value} onRatingChange={onChange} interactive={true} size={24} />
-        </div>
-    );
-
-    return (
-        <div
-            className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm animate-in fade-in duration-200"
-            style={{ WebkitBackdropFilter: 'blur(8px)' }}
-        >
-            <div className="relative w-full max-w-xl bg-card border border-border rounded-3xl p-6 md:p-8 shadow-2xl animate-in zoom-in-95 duration-200 overflow-y-auto max-h-[90vh] no-scrollbar">
+        <DeskDialog labelledBy="ReviewModal-title" className="max-w-xl" onClose={onClose}>
+            <div className="relative min-w-0 p-5 pt-9 sm:p-8">
                 <button
                     onClick={onClose}
+                    aria-label="Закрыть"
+                    type="button"
                     className="absolute top-4 right-4 p-2 hover:bg-secondary rounded-full transition-colors"
                 >
                     <X size={20} />
                 </button>
 
-                <h2 className="text-xl md:text-2xl font-bold mb-2">Оставить отзыв</h2>
+                <p className="mb-1 font-mono text-[10px] font-semibold tracking-widest text-primary">ПРЕПОДАВАТЕЛИ / ОЦЕНКА</p>
+                <h2 id="ReviewModal-title" className="text-xl md:text-2xl font-bold mb-2">Оставить отзыв</h2>
                 <p className="text-muted-foreground text-sm md:text-base mb-6 md:mb-8">Преподаватель: <span className="text-foreground font-bold">{teacherName}</span></p>
 
                 <form onSubmit={handleSubmit} className="space-y-6 md:space-y-8">
@@ -190,12 +185,12 @@ export default function ReviewModal({ teacherId, teacherName, isOpen, onClose, o
 
                     <button
                         disabled={loading}
-                        className="w-full bg-primary text-primary-foreground font-bold py-4 rounded-2xl hover:opacity-90 transition-opacity active:scale-95 disabled:opacity-50 shadow-lg shadow-primary/20"
+                        className="w-full bg-primary text-primary-foreground font-bold py-4 rounded-2xl hover:opacity-90 transition-opacity active:scale-95 disabled:opacity-50  "
                     >
                         {loading ? 'Отправка...' : (isEditing ? 'Изменить отзыв' : 'Опубликовать')}
                     </button>
                 </form>
             </div>
-        </div>
+        </DeskDialog>
     );
 }

@@ -1,230 +1,104 @@
 'use client';
-
-import { useState } from 'react';
-import { Send, Upload, CheckCircle2, AlertCircle } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowRight, BookOpen, CheckCircle2, Paperclip, Send, User, Wrench } from 'lucide-react';
 import Link from 'next/link';
 import { submitAction } from '@/app/actions/submit';
+import FlowHeading from '@/components/FlowHeading';
 
-type SubmissionType = 'material' | 'teacher' | 'tool';
+const types = {
+    material: { label: 'Конспект', title: 'Название конспекта', example: 'Лекция по ТОЭ №3', detail: 'Укажи предмет и тему. При желании прикрепи файл.', icon: BookOpen },
+    teacher: { label: 'Преподаватель', title: 'Имя преподавателя', example: 'Петров И. С.', detail: 'Укажи дисциплину и то, что стоит знать другим студентам.', icon: User },
+    tool: { label: 'Инструмент', title: 'Название сервиса', example: 'Графический калькулятор', detail: 'Расскажи, какую учебную задачу помогает решить этот инструмент.', icon: Wrench },
+} as const;
+type SubmissionType = keyof typeof types;
+const field = 'w-full rounded-lg border border-border bg-background px-3 py-2.5';
 
 export default function SubmitPage() {
     const [type, setType] = useState<SubmissionType>('material');
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const [isSuccess, setIsSuccess] = useState(false);
-
     const [checkId, setCheckId] = useState<string | null>(null);
-    const [selectedFile, setSelectedFile] = useState<File | null>(null);
+    const [file, setFile] = useState<File | null>(null);
+    const [error, setError] = useState('');
+    const [copy, setCopy] = useState('');
+    const fileInput = useRef<HTMLInputElement>(null);
+    const heading = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        const requested = new URLSearchParams(location.search).get('type');
+        if (requested === 'material' || requested === 'teacher' || requested === 'tool') setType(requested);
+    }, []);
+    useEffect(() => { if (checkId) heading.current?.focus(); }, [checkId]);
 
-    const handleSubmit = async (e: React.FormEvent) => {
+    async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
         e.preventDefault();
-
-        if (selectedFile && selectedFile.size > 20 * 1024 * 1024) {
-            alert('Файл слишком большой (максимум 20 МБ).');
+        if (isSubmitting) return;
+        setError('');
+        if (file && file.size > 20 * 1024 * 1024) {
+            setError('Файл слишком большой. Максимум 20 МБ.');
             return;
         }
-
+        const formData = new FormData(e.currentTarget);
+        if (!String(formData.get('title') ?? '').trim() || !String(formData.get('desc') ?? '').trim()) {
+            setError('Заполни название и описание.');
+            return;
+        }
         setIsSubmitting(true);
-
-        const form = e.target as HTMLFormElement;
-        const formData = new FormData(form);
-
         try {
             const result = await submitAction(formData);
-
-            if (result.success) {
-                setCheckId(result.checkId || '');
-                setIsSuccess(true);
-            } else {
-                alert(result.error || 'Ошибка при отправке. Попробуй позже.');
-            }
-        } catch (err) {
-            console.error(err);
-            alert('Ошибка сети.');
-        } finally {
-            setIsSubmitting(false);
-        }
-    };
-
-    if (isSuccess) {
-        return (
-            <div className="max-w-md mx-auto py-20 text-center space-y-6">
-                <div className="inline-flex items-center justify-center p-4 bg-emerald-500/10 text-emerald-500 rounded-full mb-4">
-                    <CheckCircle2 size={64} />
-                </div>
-                <h1 className="text-3xl font-black">Заявка отправлена!</h1>
-                <div className="p-6 bg-secondary rounded-2xl border border-border space-y-2">
-                    <p className="text-xs font-black uppercase tracking-widest text-muted-foreground">Твой номер заявки:</p>
-                    <p className="text-2xl font-black text-primary select-all">{checkId}</p>
-                    <p className="text-[10px] text-muted-foreground">Сохрани его, чтобы проверять статус</p>
-                </div>
-                <p className="text-muted-foreground italic">
-                    Твое предложение улетело админу на проверку. Если всё ок, скоро оно появится в системе. Респектуем за вклад!
-                </p>
-                <div className="flex flex-col gap-3">
-                    <button
-                        onClick={() => setIsSuccess(false)}
-                        className="bg-primary text-primary-foreground px-8 py-3 rounded-xl font-bold hover:scale-105 transition-transform"
-                    >
-                        Отправить еще что-нибудь
-                    </button>
-                    <Link href="/check-status" className="text-sm font-bold text-muted-foreground hover:text-primary transition-colors">
-                        Проверить статус
-                    </Link>
-                </div>
-            </div>
-        );
+            if (result.success && result.checkId) setCheckId(result.checkId);
+            else setError('Не удалось отправить заявку. Проверь данные и попробуй ещё раз.');
+        } catch {
+            setError('Не удалось отправить заявку. Проверь подключение и попробуй ещё раз.');
+        } finally { setIsSubmitting(false); }
     }
 
+    if (checkId) return (
+        <div ref={heading} tabIndex={-1} className="space-y-6">
+            <FlowHeading label="Заявки / Подтверждение" title="Заявка отправлена">Модератор проверит предложение перед публикацией.</FlowHeading>
+            <div className="max-w-2xl space-y-4 rounded-xl border border-border bg-card p-5 sm:p-7">
+                <h2 className="flex items-center gap-2 text-xl font-semibold"><CheckCircle2 size={20} className="text-primary" /> Код отслеживания</h2>
+                <p className="select-all break-all rounded-lg bg-secondary px-3 py-2 font-mono text-sm">{checkId}</p>
+                <p className="text-sm text-muted-foreground">Сохрани код, чтобы проверить статус заявки без аккаунта.</p>
+                <div className="flex flex-wrap gap-3">
+                    <Link href={`/check-status?code=${encodeURIComponent(checkId)}`} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 font-medium text-primary-foreground">Проверить статус <ArrowRight size={16} /></Link>
+                    <button className="min-h-11 rounded-lg border border-border px-4 hover:border-primary" onClick={async () => { try { await navigator.clipboard.writeText(checkId); setCopy('Код скопирован'); } catch { setCopy('Не удалось скопировать. Выдели код вручную.'); } }}>Скопировать код</button>
+                    <button className="min-h-11 px-2 text-primary hover:underline" onClick={() => { setCheckId(null); setCopy(''); setFile(null); }}>Новая заявка</button>
+                </div>
+                <p role="status" className="text-sm text-muted-foreground">{copy}</p>
+            </div>
+        </div>
+    );
+
     return (
-        <div className="max-w-2xl mx-auto space-y-8">
-            <header className="space-y-3">
-                <h1 className="text-4xl font-extrabold tracking-tight">Добавить в систему</h1>
-                <p className="text-muted-foreground">
-                    Хочешь закинуть конспект, оценить препода (которого нет в списке) или предложить крутую решалку? Пиши всё сюда.
-                </p>
-            </header>
-
-            <form onSubmit={handleSubmit} className="bg-card border border-border rounded-3xl p-6 md:p-8 space-y-6 shadow-xl shadow-black/5">
-                <input type="hidden" name="type" value={type} />
-                <div className="space-y-4">
-                    <label className="text-sm font-black uppercase tracking-widest text-muted-foreground">Что добавляем?</label>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        {(['material', 'teacher', 'tool'] as const).map((t) => (
-                            <button
-                                key={t}
-                                type="button"
-                                onClick={() => setType(t)}
-                                className={`py-3 px-2 rounded-xl text-xs sm:text-sm font-bold border-2 transition-all flex items-center justify-center text-center ${type === t
-                                    ? 'border-primary bg-primary text-primary-foreground'
-                                    : 'border-secondary bg-secondary text-secondary-foreground hover:border-muted-foreground/30'
-                                    }`}
-                            >
-                                {t === 'material' ? 'Конспект' : t === 'teacher' ? 'Препод' : 'Инструмент'}
-                            </button>
-                        ))}
-                    </div>
-                </div>
-
-                <div className="grid grid-cols-1 gap-6">
-                    <div className="space-y-2">
-                        <label htmlFor="name" className="text-sm font-bold ml-1">Как тебя зовут? (по желанию)</label>
-                        <input
-                            id="name"
-                            name="name"
-                            type="text"
-                            placeholder="Анонимный студент"
-                            className="w-full bg-secondary border-none rounded-xl py-3 px-4 focus:ring-2 focus:ring-primary outline-none text-foreground"
-                        />
-                    </div>
-
-                    <div className="space-y-2">
-                        <label htmlFor="title" className="text-sm font-bold ml-1">Название / Тема</label>
-                        <input
-                            id="title"
-                            name="title"
-                            required
-                            type="text"
-                            placeholder={type === 'material' ? 'Напр: Лекция по ТОЭ №3' : type === 'teacher' ? 'Напр: Петров И.С.' : 'Напр: Solver 3000'}
-                            className="w-full bg-secondary border-none rounded-xl py-3 px-4 focus:ring-2 focus:ring-primary outline-none text-foreground"
-                        />
-                    </div>
-
-                    {type === 'material' && (
-                        <div className="space-y-2 animate-in slide-in-from-left duration-300">
-                            <label htmlFor="group" className="text-sm font-bold ml-1">Группа (например, ТИП 11)</label>
-                            <input
-                                id="group"
-                                name="group"
-                                type="text"
-                                placeholder="ТИП 11"
-                                className="w-full bg-secondary border-none rounded-xl py-3 px-4 focus:ring-2 focus:ring-primary outline-none text-foreground"
-                            />
-                            <p className="text-[10px] text-muted-foreground ml-1">Первая цифра — семестр, вторая — подгруппа. Мы сами определим курс!</p>
-                        </div>
-                    )}
-
-                    {type === 'tool' && (
-                        <div className="space-y-2 animate-in slide-in-from-left duration-300">
-                            <label htmlFor="link" className="text-sm font-bold ml-1">Ссылка на проект</label>
-                            <input
-                                id="link"
-                                name="link"
-                                required
-                                type="url"
-                                placeholder="https://example.com"
-                                className="w-full bg-secondary border-none rounded-xl py-3 px-4 focus:ring-2 focus:ring-primary outline-none text-foreground"
-                            />
-                        </div>
-                    )}
-
-                    <div className="space-y-2">
-                        <label htmlFor="desc" className="text-sm font-bold ml-1">Описание / Ссылка / Текст отзыва</label>
-                        <textarea
-                            id="desc"
-                            name="desc"
-                            required
-                            rows={4}
-                            placeholder="Опиши детали или вставь ссылку..."
-                            className="w-full bg-secondary border-none rounded-xl py-3 px-4 focus:ring-2 focus:ring-primary outline-none text-foreground resize-none"
-                        />
-                    </div>
-
-                    <div className="space-y-2">
-                        <label className="text-sm font-bold ml-1">Прикрепить файл (если есть)</label>
-                        <input
-                            type="file"
-                            id="file-upload"
-                            name="file"
-                            className="hidden"
-                            onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
-                            accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.gif,.webp,.txt,.rtf,.odt,.zip,.rar,.7z,.ppt,.pptx,.xls,.xlsx,.csv"
-                        />
-                        <label
-                            htmlFor="file-upload"
-                            className="block border-2 border-dashed border-border rounded-xl p-8 transition-all hover:border-primary/50 text-center cursor-pointer group hover:bg-primary/5 active:scale-[0.99]"
-                        >
-                            <Upload className={`mx-auto transition-colors mb-2 ${selectedFile ? 'text-primary' : 'text-muted-foreground group-hover:text-primary'}`} />
-                            <p className="text-sm text-muted-foreground group-hover:text-foreground transition-colors uppercase font-black tracking-widest">
-                                {selectedFile ? selectedFile.name : 'Выбери файл'}
-                            </p>
-                            <p className="text-xs text-muted-foreground mt-1 underline">
-                                {selectedFile ? `${(selectedFile.size / 1024 / 1024).toFixed(2)} MB` : 'PDF, DOCX, PNG и др. до 20 МБ'}
-                            </p>
-                            {selectedFile && (
-                                <button
-                                    type="button"
-                                    onClick={(e) => {
-                                        e.preventDefault();
-                                        setSelectedFile(null);
-                                    }}
-                                    className="mt-4 text-xs font-bold text-destructive hover:underline"
-                                >
-                                    Удалить файл
-                                </button>
-                            )}
-                        </label>
-                    </div>
-                </div>
-
-                <button
-                    disabled={isSubmitting}
-                    type="submit"
-                    className="w-full bg-primary text-primary-foreground py-4 rounded-2xl font-black text-lg flex items-center justify-center gap-3 transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-70 shadow-lg shadow-primary/20"
-                >
-                    {isSubmitting ? (
-                        <div className="w-6 h-6 border-4 border-primary-foreground/30 border-t-primary-foreground rounded-full animate-spin" />
-                    ) : (
-                        <>
-                            <Send size={20} />
-                            Отправить на проверку
-                        </>
-                    )}
-                </button>
-
-                <p className="text-[10px] text-center text-muted-foreground px-4 leading-normal">
-                    Нажимая «Отправить», ты соглашаешься с тем, что админ прочитает твой шедевр и, возможно, даже добавит его на сайт. Не будь редиской, не спамь.
-                </p>
-            </form>
+        <div className="space-y-6">
+            <FlowHeading label="Заявки / Новая" title="Предложить материал">Добавь конспект, преподавателя или полезный инструмент в БСС.</FlowHeading>
+            <div className="grid items-start gap-5 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+                <form onSubmit={handleSubmit} className="space-y-6 rounded-xl border border-border bg-card p-5 sm:p-7">
+                    <fieldset disabled={isSubmitting} className="min-w-0 space-y-6">
+                        <fieldset className="min-w-0">
+                            <legend className="mb-3 text-sm font-semibold">Что ты хочешь добавить?</legend>
+                            <div className="grid gap-2 sm:grid-cols-3">
+                                {(Object.keys(types) as SubmissionType[]).map(t => {
+                                    const entry = types[t];
+                                    return <label key={t} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium focus-within:outline-2 focus-within:outline-primary ${type === t ? 'border-primary bg-primary/10 text-primary' : 'border-border hover:border-primary'}`}><input type="radio" name="type" className="sr-only" value={t} checked={type === t} onChange={() => { setType(t); setFile(null); if (fileInput.current) fileInput.current.value = ''; }} /><entry.icon className="shrink-0" size={16} />{entry.label}</label>;
+                                })}
+                            </div>
+                        </fieldset>
+                        <label className="grid gap-2 text-sm font-semibold">{types[type].title}<input key={type} className={field} name="title" placeholder={types[type].example} required /></label>
+                        {type === 'material' && <label className="grid gap-2 text-sm font-semibold">Группа <span className="font-normal text-muted-foreground">Необязательно, например ТИП 11</span><input className={field} name="group" placeholder="ТИП 11" /></label>}
+                        {type === 'tool' && <label className="grid gap-2 text-sm font-semibold">Ссылка на инструмент<input className={field} name="link" type="url" required placeholder="https://example.com" /></label>}
+                        <label className="grid gap-2 text-sm font-semibold">Описание<textarea key={type} className={field + ' min-h-28 resize-y'} name="desc" placeholder={types[type].detail} required /></label>
+                        {type !== 'tool' && <div className="space-y-2"><label className="flex items-center gap-2 text-sm font-semibold" htmlFor="file"><Paperclip size={16} className="text-primary" /> Файл (необязательно)</label><input ref={fileInput} id="file" name="file" type="file" className={field + ' file:mr-2 file:rounded-md file:border-0 file:bg-secondary file:px-2 file:py-1 file:text-foreground'} onChange={e => setFile(e.target.files?.[0] ?? null)} accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.gif,.webp,.txt,.rtf,.odt,.zip,.rar,.7z,.ppt,.pptx,.xls,.xlsx,.csv" /><p className="text-sm text-muted-foreground">До 20 МБ. Например, PDF, DOCX, PNG.</p>{file && <button className="text-sm font-medium text-primary underline" type="button" onClick={() => { if (fileInput.current) fileInput.current.value = ''; setFile(null); }}>Убрать файл</button>}</div>}
+                        <label className="grid gap-2 text-sm font-semibold">Твоё имя <span className="font-normal text-muted-foreground">Можно оставить пустым</span><input className={field} name="name" autoComplete="nickname" /></label>
+                    </fieldset>
+                    {error && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3">{error}</p>}
+                    <button className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 py-2 font-semibold text-primary-foreground disabled:opacity-60" type="submit" disabled={isSubmitting}><Send size={17} /> {isSubmitting ? 'Отправляем…' : 'Отправить на проверку'}</button>
+                </form>
+                <aside className="space-y-4 rounded-xl border border-border bg-secondary p-5">
+                    <h2 className="text-lg font-semibold">Что дальше</h2>
+                    <ol className="list-decimal space-y-3 pl-5 text-sm text-muted-foreground"><li>Ты получишь код заявки.</li><li>Модератор проверит предложение.</li><li>Результат появится в разделе «Статус заявок».</li></ol>
+                    <Link className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary hover:underline" href="/check-status">Статус заявок <ArrowRight size={16} /></Link>
+                </aside>
+            </div>
         </div>
     );
 }

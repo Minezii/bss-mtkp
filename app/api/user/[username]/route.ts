@@ -1,13 +1,14 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
+import { publicReview } from '@/lib/reviewVisibility';
 
 export async function GET(
     request: Request,
-    { params }: { params: { username: string } }
+    { params }: { params: Promise<{ username: string }> }
 ) {
     try {
-        const username = params.username.toLowerCase();
+        const username = (await params).username.toLowerCase();
         const currentUser = await getCurrentUser();
 
         // 1. Fetch user by username
@@ -27,7 +28,7 @@ export async function GET(
                     select: {
                         likes: true,
                         views: true,
-                        reviews: true
+                        reviews: { where: publicReview }
                     }
                 }
             }
@@ -74,7 +75,7 @@ export async function GET(
 
         // 4. Fetch user's reviews
         const reviews = await prisma.review.findMany({
-            where: { userId: targetUser.id },
+            where: { userId: targetUser.id, ...publicReview },
             include: {
                 teacher: {
                     select: { name: true }

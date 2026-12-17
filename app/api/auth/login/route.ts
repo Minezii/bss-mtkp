@@ -2,8 +2,12 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { comparePassword, signToken, hashPassword } from '@/lib/auth';
 import { cookies } from 'next/headers';
+import { sessionKeyConfigured } from '@/lib/sessionToken';
 
 export async function POST(request: Request) {
+    if (!sessionKeyConfigured()) {
+        return NextResponse.json({ error: 'Sign-in is unavailable' }, { status: 503 });
+    }
     try {
         const { username: rawUsername, password } = await request.json();
         const username = rawUsername?.toLowerCase().trim();

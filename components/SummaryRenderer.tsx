@@ -1,160 +1,226 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
-import { Send, Globe, Quote } from 'lucide-react';
-// @ts-ignore
-import renderMathInElement from "katex/contrib/auto-render";
-import "katex/dist/katex.min.css";
+import { useEffect, useRef, type ReactNode } from 'react';
+import { ArrowUpRight, Globe } from 'lucide-react';
+import katex from 'katex';
+import 'katex/dist/katex.min.css';
 
-interface Block {
-    type: string;
-    data: any;
+type RecordValue = Record<string, unknown>;
+const object = (value: unknown): RecordValue =>
+    value && typeof value === 'object' && !Array.isArray(value) ? value as RecordValue : {};
+const text = (value: unknown) => typeof value === 'string' ? value : '';
+const array = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
+const tags = new Map<string, 'strong' | 'em' | 'mark' | 'code' | 'u' | 's'>([
+    ['b', 'strong'], ['strong', 'strong'], ['i', 'em'], ['em', 'em'], ['mark', 'mark'],
+    ['code', 'code'], ['u', 'u'], ['s', 's'],
+]);
+const entities: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0' };
+
+function decode(source: string) {
+    return source.replace(/&(#x[\da-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi, (whole, entity: string) => {
+        const name = entity.toLowerCase();
+        if (!name.startsWith('#')) return entities[name] ?? whole;
+        const code = name.startsWith('#x') ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10);
+        return code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff) ? String.fromCodePoint(code) : '\ufffd';
+    });
 }
 
-interface SummaryRendererProps {
-    data: {
-        blocks: Block[];
-    };
-}
-
-export default function SummaryRenderer({ data }: SummaryRendererProps) {
-    const containerRef = useRef<HTMLDivElement>(null);
-
+function Formula({ formula, delimiter }: { formula: string; delimiter: string }) {
+    const target = useRef<HTMLSpanElement>(null);
+    const literal = delimiter + formula + delimiter;
     useEffect(() => {
-        if (containerRef.current) {
-            try {
-                renderMathInElement(containerRef.current, {
-                    delimiters: [
-                        { left: "$$", right: "$$", display: true },
-                        { left: "$", right: "$", display: false },
-                    ],
-                    throwOnError: false,
-                });
-            } catch (err) {
-                console.error("KaTeX rendering error:", err);
+        const node = target.current;
+        if (!node) return;
+        try {
+            katex.render(formula, node, { displayMode: delimiter === '$$', trust: false, throwOnError: true, maxExpand: 100, maxSize: 10, globalGroup: false });
+        } catch { node.textContent = literal; }
+        return () => { node.textContent = ''; };
+    }, [formula, delimiter, literal]);
+    return <span className={delimiter === '$$' ? 'block overflow-x-auto' : undefined}><span ref={target} /><noscript>{literal}</noscript></span>;
+}
+
+// A single budget also bounds nested content: 120k text characters, 1,500
+// rendered records/cells/tokens and 120 formulas per document.
+type Budget = { chars: number; nodes: number; formulas: number; truncated: boolean };
+function bounded(value: unknown, budget: Budget, limit = 120_000) {
+    const raw = text(value);
+    const length = Math.min(raw.length, budget.chars, limit);
+    if (length < raw.length) budget.truncated = true;
+    budget.chars -= length;
+    return raw.slice(0, length);
+}
+function takeNode(budget: Budget) {
+    if (budget.nodes > 0) { budget.nodes--; return true; }
+    budget.truncated = true;
+    return false;
+}
+
+function mathText(source: string, budget: Budget): ReactNode[] {
+    const result: ReactNode[] = [];
+    // Only matched, bounded delimiters. Escaped dollars stay as text.
+    const re = /(?<!\\)(\$\$|\$)((?:\\[\s\S]|[^$\\]){1,1000}?)(?<!\\)\1(?!\$)/g;
+    let last = 0;
+    for (const match of source.matchAll(re)) {
+        const index = match.index ?? 0;
+        if (index > last) result.push(source.slice(last, index));
+        if (budget.formulas > 0 && takeNode(budget)) {
+            budget.formulas--;
+            result.push(<Formula key={index} delimiter={match[1]} formula={match[2]} />);
+        } else {
+            budget.truncated = true;
+            result.push(match[0]);
+        }
+        last = index + match[0].length;
+    }
+    if (last < source.length) result.push(source.slice(last));
+    return result;
+}
+
+function* scanTags(source: string) {
+    for (let cursor = 0; cursor < source.length;) {
+        const start = source.indexOf('<', cursor);
+        if (start < 0) return;
+        cursor = start + 1;
+        if (source.startsWith('<!--', start)) {
+            const close = source.indexOf('-->', start + 4);
+            if (close < 0) return;
+            cursor = close + 3;
+            yield { start, end: cursor, name: '', closing: false, selfClosing: false };
+            continue;
+        }
+        // Bounded name and attribute scan; never retry inside a consumed segment.
+        const closing = source[cursor] === '/';
+        const nameStart = cursor + Number(closing);
+        if (!/[a-z]/i.test(source[nameStart] ?? '')) continue;
+        let end = nameStart + 1;
+        while (end - nameStart < 64 && /[\w:-]/.test(source[end] ?? '')) end++;
+        const name = source.slice(nameStart, end).toLowerCase();
+        if (!/[\s/>]/.test(source[end] ?? '')) continue;
+        let quote = '';
+        for (; end < source.length && end - start <= 2048; end++) {
+            const ch = source[end];
+            if (ch === '<') break;
+            if (quote) { if (ch === quote) quote = ''; continue; }
+            if (ch === '"' || ch === "'") { quote = ch; continue; }
+            if (ch === '>') {
+                yield { start, end: end + 1, name, closing, selfClosing: source[end - 1] === '/' };
+                end++;
+                break;
             }
         }
-    }, [data]);
+        cursor = end;
+    }
+}
 
-    if (!data?.blocks) return (
-        <div className="py-20 text-center text-muted-foreground bg-secondary/10 rounded-3xl border border-dashed border-border">
-            <p className="font-medium">Конспект пуст или ожидает обработки</p>
-        </div>
-    );
+function inline(value: unknown, budget: Budget): ReactNode[] {
+    const source = bounded(value, budget);
+    const frames: { tag: string; children: ReactNode[]; index: number }[] = [{ tag: '', children: [], index: -1 }];
+    const current = () => frames[frames.length - 1];
+    const append = (value: string) => {
+        if (!value) return;
+        const decoded = decode(value);
+        current().children.push(...(frames.some(frame => frame.tag === 'code') ? [decoded] : mathText(decoded, budget)));
+    };
+    const close = () => {
+        const frame = frames.pop()!;
+        const Tag = tags.get(frame.tag)!;
+        current().children.push(<Tag key={frame.index}>{frame.children}</Tag>);
+    };
+    // Tokenize simple tag-shaped strings, never create a DOM or HTML fragment.
+    // Unknown tags and all attributes are ignored; their text remains inert React text.
+    let last = 0;
+    for (const token of scanTags(source)) {
+        if (!takeNode(budget)) break;
+        append(source.slice(last, token.start));
+        last = token.end;
+        const { name, closing, selfClosing, start } = token;
+        if (name === 'br' && !closing) { current().children.push(<br key={start} />); continue; }
+        if (!tags.has(name)) continue;
+        if (closing) {
+            if (current().tag === name) close();
+        } else if (!selfClosing && frames.length < 24) {
+            frames.push({ tag: name, children: [], index: start });
+        }
+    }
+    append(source.slice(last));
+    while (frames.length > 1) close();
+    return frames[0].children;
+}
 
-    return (
-        <div ref={containerRef} className="space-y-8 pb-20 mt-8">
-            {data.blocks.map((block, index) => {
-                switch (block.type) {
-                    case 'header':
-                        const level = block.data.level || 2;
-                        const headerContent = <span dangerouslySetInnerHTML={{ __html: block.data.text }} />;
-                        const hClasses = {
-                            1: 'text-4xl font-black mt-16 mb-8 text-foreground pb-4 border-b-4 border-primary/20',
-                            2: 'text-3xl font-black mt-12 mb-6 text-foreground/90 flex items-center gap-3',
-                            3: 'text-2xl font-black mt-8 mb-4 text-foreground/80'
-                        }[level as 1 | 2 | 3] || 'text-xl font-bold';
+function safeUrl(value: unknown): URL | null {
+    if (typeof value !== 'string' || value.length > 4096) return null;
+    try {
+        const url = new URL(value.trim());
+        return (url.protocol === 'https:' || url.protocol === 'http:') && url.hostname && !url.username && !url.password ? url : null;
+    } catch { return null; }
+}
 
-                        if (level === 1) return <h1 key={index} className={hClasses}>{headerContent}</h1>;
-                        if (level === 3) return <h3 key={index} className={hClasses}>{headerContent}</h3>;
-                        return (
-                            <h2 key={index} className={`${hClasses} relative`}>
-                                <span className="absolute -left-4 top-0 bottom-0 w-1 bg-primary rounded-full hidden md:block" />
-                                {headerContent}
-                            </h2>
-                        );
+function list(items: unknown, style: unknown, budget: Budget, depth = 0) {
+    if (depth >= 8) return null;
+    const Tag = style === 'ordered' ? 'ol' : 'ul';
+    return <Tag className={`space-y-2 pl-6 ${style === 'ordered' ? 'list-decimal' : 'list-disc'}`}>
+        {array(items).slice(0, 250).map((value, i) => {
+            if (!takeNode(budget)) return null;
+            const item = object(value);
+            const content = typeof value === 'string' ? value : text(item.content);
+            const nested = array(item.items);
+            if (!content && !nested.length) return null;
+            return <li key={i} className="break-words">{inline(content, budget)}{nested.length > 0 && list(nested, style, budget, depth + 1)}</li>;
+        })}
+    </Tag>;
+}
 
-                    case 'paragraph':
-                        return (
-                            <p key={index} className="text-lg leading-relaxed text-foreground/85 font-medium" dangerouslySetInnerHTML={{ __html: block.data.text }} />
-                        );
-
-                    case 'list':
-                        return (
-                            <ul key={index} className={`space-y-3 ${block.data.style === 'ordered' ? 'list-decimal' : 'list-none'} ml-6 my-6`}>
-                                {block.data.items.map((item: any, i: number) => {
-                                    const content = typeof item === 'string' ? item : item.content;
-                                    return (
-                                        <li key={i} className="flex gap-3 text-lg leading-relaxed group">
-                                            {block.data.style !== 'ordered' && <div className="w-1.5 h-1.5 rounded-full bg-primary mt-2.5 flex-shrink-0 group-hover:scale-150 transition-transform" />}
-                                            <span className="flex-1" dangerouslySetInnerHTML={{ __html: content }} />
-                                        </li>
-                                    );
-                                })}
-                            </ul>
-                        );
-
-                    case 'delimiter':
-                        return (
-                            <div key={index} className="flex justify-center py-12">
-                                <div className="flex gap-2">
-                                    <div className="w-2 h-2 rounded-full bg-primary/20" />
-                                    <div className="w-2 h-2 rounded-full bg-primary/40" />
-                                    <div className="w-2 h-2 rounded-full bg-primary/20" />
-                                </div>
-                            </div>
-                        );
-
-                    case 'code':
-                        return (
-                            <div key={index} className="relative group my-8">
-                                <pre className="bg-[#0D1117] text-[#E6EDF3] p-6 rounded-2xl overflow-x-auto border border-white/5 font-mono text-sm leading-relaxed shadow-2xl">
-                                    <code>{block.data.code}</code>
-                                </pre>
-                                <div className="absolute top-4 right-4 text-xs font-bold text-white/30 uppercase tracking-widest group-hover:text-white/60 transition-colors">Code</div>
-                            </div>
-                        );
-
-                    case 'quote':
-                        return (
-                            <blockquote key={index} className="relative px-10 py-8 my-10 bg-secondary/30 rounded-3xl border-l-8 border-primary italic shadow-sm overflow-hidden">
-                                <Quote size={40} className="absolute -top-2 -left-2 text-primary opacity-10 rotate-180" />
-                                <p className="text-xl font-medium leading-relaxed z-10 relative" dangerouslySetInnerHTML={{ __html: block.data.text }} />
-                                {block.data.caption && <cite className="block mt-4 text-sm font-bold text-muted-foreground not-italic uppercase tracking-widest">— {block.data.caption}</cite>}
-                            </blockquote>
-                        );
-
-                    case 'anyButton':
-                        return (
-                            <div key={index} className="my-12 flex justify-center">
-                                <a
-                                    href={block.data.link}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="bg-[#5865F2] text-white px-10 py-5 rounded-2xl font-black text-lg hover:scale-105 transition-all active:scale-95 shadow-xl shadow-[#5865F2]/20 flex items-center gap-3 no-underline group"
-                                >
-                                    <Send size={24} className="group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform" />
-                                    {block.data.text}
-                                </a>
-                            </div>
-                        );
-
-                    case 'linkTool':
-                        return (
-                            <div key={index} className="mb-10 p-6 bg-secondary/20 rounded-3xl border border-border/50 hover:bg-secondary/40 transition-all group overflow-hidden relative">
-                                <a href={block.data.link} target="_blank" rel="noopener noreferrer" className="flex items-center gap-6 no-underline">
-                                    <div className="flex-grow min-w-0 z-10">
-                                        <h4 className="font-black text-xl mb-2 group-hover:text-primary transition-colors line-clamp-1">{block.data.meta?.title || block.data.link}</h4>
-                                        {block.data.meta?.description && <p className="text-sm text-muted-foreground line-clamp-2 leading-relaxed">{block.data.meta.description}</p>}
-                                        <div className="flex items-center gap-2 mt-4 text-xs font-bold text-muted-foreground uppercase tracking-widest">
-                                            <Globe size={14} />
-                                            <span>{new URL(block.data.link).hostname}</span>
-                                        </div>
-                                    </div>
-                                    {block.data.meta?.image?.url && (
-                                        <div className="w-32 h-32 flex-shrink-0 rounded-2xl overflow-hidden hidden sm:block shadow-lg group-hover:scale-105 transition-transform">
-                                            <img src={block.data.meta.image.url} alt="" className="w-full h-full object-cover" />
-                                        </div>
-                                    )}
-                                </a>
-                            </div>
-                        );
-
-                    default:
-                        console.log("Unknown block type:", block.type);
-                        return null;
-                }
-            })}
-        </div>
-    );
+export default function SummaryRenderer({ data }: { data: unknown }) {
+    const blocks = array(object(data).blocks);
+    const budget = { chars: 120_000, nodes: 1_500, formulas: 120, truncated: blocks.length > 500 };
+    const rendered = blocks.slice(0, 500).flatMap((value, index) => {
+        if (!takeNode(budget)) return [];
+        const block = object(value);
+        const info = object(block.data);
+        switch (block.type) {
+            case 'header': {
+                const Tag = typeof info.level === 'number' && info.level >= 3 ? 'h3' : 'h2';
+                return <Tag key={index} className="break-words text-2xl font-semibold tracking-tight">{inline(info.text, budget)}</Tag>;
+            }
+            case 'paragraph':
+                return <p key={index} className="break-words text-lg leading-relaxed">{inline(info.text, budget)}</p>;
+            case 'list':
+                return <div key={index}>{list(info.items, info.style, budget)}</div>;
+            case 'delimiter':
+                return <hr key={index} className="my-8 border-border" />;
+            case 'code':
+                return <pre key={index} tabIndex={0} className="overflow-x-auto rounded-xl border border-border bg-secondary p-4 text-sm"><code>{bounded(info.code, budget)}</code></pre>;
+            case 'quote':
+                return <blockquote key={index} className="space-y-3 rounded-r-xl border-l-4 border-primary bg-secondary p-4">
+                    <p className="break-words leading-relaxed">{inline(info.text, budget)}</p>
+                    {text(info.caption) && <cite className="block break-words text-sm text-muted-foreground">{inline(info.caption, budget)}</cite>}
+                </blockquote>;
+            case 'table':
+                return <div key={index} className="overflow-x-auto rounded-xl border border-border" tabIndex={0} aria-label="Таблица конспекта" role="region">
+                    <table className="w-full border-collapse text-sm"><tbody>{array(info.content).slice(0, 150).map((row, i) =>
+                        <tr key={i}>{array(row).slice(0, 50).map((cell, j) => {
+                            if (!takeNode(budget)) return null;
+                            const Tag = info.withHeadings === true && i === 0 ? 'th' : 'td';
+                            return <Tag key={j} scope={Tag === 'th' ? 'col' : undefined} className="border border-border p-3 text-left">{inline(cell, budget)}</Tag>;
+                        })}</tr>
+                    )}</tbody></table>
+                </div>;
+            case 'anyButton':
+            case 'linkTool': {
+                const url = safeUrl(info.link);
+                const meta = object(info.meta);
+                const label = (block.type === 'anyButton' ? bounded(info.text, budget, 1000) : bounded(meta.title, budget, 1000)) || url?.hostname;
+                if (!url) return label ? <p key={index} className="break-words text-sm text-muted-foreground">{label} · ссылка недоступна</p> : [];
+                return <a key={index} href={url.href} target="_blank" rel="noopener noreferrer" className="block space-y-2 rounded-xl border border-border bg-secondary p-4 hover:border-primary">
+                    <span className="flex items-start gap-2 font-semibold"><span className="min-w-0 break-words">{label}</span><ArrowUpRight aria-hidden size={16} className="shrink-0 text-primary" /></span>
+                    {block.type === 'linkTool' && text(meta.description) && <span className="block break-words text-sm text-muted-foreground">{bounded(meta.description, budget, 3000)}</span>}
+                    <span className="flex items-center gap-2 break-all text-xs text-muted-foreground"><Globe aria-hidden size={14} className="shrink-0" />{url.hostname}<span className="sr-only"> (откроется в новой вкладке)</span></span>
+                </a>;
+            }
+            default:
+                return [];
+        }
+    });
+    return rendered.length ? <div className="min-w-0 space-y-6">{rendered}{budget.truncated && <p className="text-sm text-muted-foreground">Часть конспекта слишком большая и не показана.</p>}</div> :
+        <p className="rounded-xl border border-dashed border-border p-6 text-muted-foreground">В конспекте пока нет доступного содержимого</p>;
 }

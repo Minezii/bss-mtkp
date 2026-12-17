@@ -1,12 +1,21 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import Link from 'next/link';
+
+import { useState, useEffect, useRef } from 'react';
 import { LogOut, Check, X, Clock, FileText, UserPlus, Wrench, RefreshCcw, Edit3, Save, Eye, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { resolveStoredLink } from '@/lib/materialLink';
 
+const actionButton = 'inline-flex size-11 shrink-0 items-center justify-center rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 aria-disabled:cursor-wait aria-disabled:opacity-50';
+
 export default function AdminDashboard() {
     const [submissions, setSubmissions] = useState<any[]>([]);
+    const pendingRows = useRef(new Set<number>());
+    const moderationStatusRef = useRef<HTMLParagraphElement>(null);
+    const [moderating, setModerating] = useState<Record<number, 'approve' | 'reject' | undefined>>({});
+    const [moderationErrors, setModerationErrors] = useState<Record<number, string | undefined>>({});
+    const [moderationStatus, setModerationStatus] = useState('');
     const [loading, setLoading] = useState(true);
     const router = useRouter();
     const [subjects, setSubjects] = useState<any[]>([]);
@@ -98,7 +107,12 @@ export default function AdminDashboard() {
         fetchTeachers();
     }, []);
 
-    const handleModeration = async (id: number, action: 'approve' | 'reject') => {
+    const handleModeration = async (id: number, title: string, action: 'approve' | 'reject') => {
+        if (pendingRows.current.has(id)) return;
+        pendingRows.current.add(id);
+        setModerating(previous => ({ ...previous, [id]: action }));
+        setModerationErrors(previous => ({ ...previous, [id]: undefined }));
+        setModerationStatus('');
         try {
             const res = await fetch('/api/admin/moderation', {
                 method: 'POST',
@@ -106,13 +120,25 @@ export default function AdminDashboard() {
                 body: JSON.stringify({ id, action }),
             });
 
-            if (res.ok) {
-                setSubmissions(submissions.filter(s => s.id !== id));
-            } else {
-                alert('Ошибка при модерации');
+            if (!res.ok) {
+                setModerationErrors(previous => ({
+                    ...previous,
+                    [id]: res.status === 401 || res.status === 403
+                        ? 'Сессия истекла. Войди в админку снова.'
+                        : 'Не удалось сохранить решение. Попробуй ещё раз.',
+                }));
+                return;
             }
-        } catch (err) {
-            console.error(err);
+            if (document.activeElement?.closest('[data-submission-id]')?.getAttribute('data-submission-id') === String(id)) {
+                moderationStatusRef.current?.focus();
+            }
+            setSubmissions(previous => previous.filter(row => row.id !== id));
+            setModerationStatus(`Заявка «${title}» ${action === 'approve' ? 'одобрена' : 'отклонена'}.`);
+        } catch {
+            setModerationErrors(previous => ({ ...previous, [id]: 'Нет связи с сервером. Проверь подключение и попробуй ещё раз.' }));
+        } finally {
+            pendingRows.current.delete(id);
+            setModerating(previous => ({ ...previous, [id]: undefined }));
         }
     };
 
@@ -253,14 +279,14 @@ export default function AdminDashboard() {
         <div className="space-y-8 pb-20">
             {showSubjectsModal && (
                 <div className="fixed inset-0 z-[100] bg-background/80 backdrop-blur-xl flex items-center justify-center p-4">
-                    <div className="bg-card border border-border w-full max-w-lg rounded-[2.5rem] shadow-2xl overflow-hidden p-8 space-y-6">
+                    <div className="bg-card border border-border w-full max-w-lg rounded-xl  max-h-[calc(100dvh-2rem)] overflow-y-auto p-5 sm:p-8 space-y-6">
                         <div className="flex justify-between items-center">
-                            <h2 className="text-2xl font-black">Управление предметами</h2>
+                            <h2 className="text-2xl font-bold">Управление предметами</h2>
                             <button onClick={() => setShowSubjectsModal(false)} className="p-2 hover:bg-muted rounded-full">
                                 <X size={20} />
                             </button>
                         </div>
-                        <div className="flex gap-2">
+                        <div className="flex flex-wrap gap-2">
                             <input
                                 value={newSubject}
                                 onChange={(e) => setNewSubject(e.target.value)}
@@ -287,9 +313,9 @@ export default function AdminDashboard() {
 
             {showTeacherModal && (
                 <div className="fixed inset-0 z-[100] bg-background/80 backdrop-blur-xl flex items-center justify-center p-4">
-                    <div className="bg-card border border-border w-full max-w-lg rounded-[2.5rem] shadow-2xl overflow-hidden p-8 space-y-6">
+                    <div className="bg-card border border-border w-full max-w-lg rounded-xl  max-h-[calc(100dvh-2rem)] overflow-y-auto p-5 sm:p-8 space-y-6">
                         <div className="flex justify-between items-center">
-                            <h2 className="text-2xl font-black">
+                            <h2 className="text-2xl font-bold">
                                 {editingTeacher ? 'Редактирование преподавателя' : 'Добавить преподавателя'}
                             </h2>
                             <button onClick={() => setShowTeacherModal(false)} className="p-2 hover:bg-muted rounded-full">
@@ -348,10 +374,14 @@ export default function AdminDashboard() {
 
             <header className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-border pb-6">
                 <div className="space-y-1">
-                    <h1 className="text-4xl font-extrabold tracking-tight">Панель управления</h1>
-                    <p className="text-muted-foreground font-medium italic">БСС МТКП — Административный сектор</p>
+                    <p className="font-mono text-xs font-semibold tracking-widest text-primary">БСС МТКП / МОДЕРАЦИЯ</p>
+                    <h1 className="text-3xl font-semibold tracking-tight sm:text-5xl">Панель управления</h1>
+                    <p className="text-muted-foreground font-medium">Заявки и содержимое студенческой библиотеки</p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
+                    <Link href="/admin/reviews" className="inline-flex items-center rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90">
+                        Отзывы
+                    </Link>
                     <button
                         onClick={openAddTeacher}
                         className="flex items-center gap-2 bg-secondary text-secondary-foreground hover:bg-muted px-4 py-2 rounded-xl text-sm font-bold transition-all"
@@ -368,6 +398,7 @@ export default function AdminDashboard() {
                     </button>
                     <button
                         onClick={fetchSubmissions}
+                        disabled={pendingRows.current.size > 0}
                         className="p-2 bg-secondary text-secondary-foreground rounded-xl hover:bg-muted transition-all"
                         title="Обновить"
                     >
@@ -385,34 +416,38 @@ export default function AdminDashboard() {
 
             <section className="space-y-6">
                 <div className="flex flex-col md:flex-row gap-4 justify-between items-start md:items-center">
-                    <div className="flex p-1 bg-secondary rounded-2xl">
+                    <div role="group" aria-label="Разделы панели" className="grid w-full grid-cols-2 gap-1 rounded-xl border border-border bg-card p-1 sm:flex sm:w-auto">
                         <button
                             onClick={() => setActiveTab('submissions')}
-                            className={`px-6 py-2.5 rounded-xl text-sm font-bold transition-all ${activeTab === 'submissions' ? 'bg-primary text-primary-foreground shadow-lg' : 'hover:bg-muted'}`}
+                            aria-pressed={activeTab === 'submissions'}
+                            className={`px-3 py-2.5 rounded-lg text-sm font-bold transition-all ${activeTab === 'submissions' ? 'bg-primary text-primary-foreground ' : 'hover:bg-muted'}`}
                         >
                             Заявки ({submissions.length})
                         </button>
                         <button
                             onClick={() => setActiveTab('materials')}
-                            className={`px-6 py-2.5 rounded-xl text-sm font-bold transition-all ${activeTab === 'materials' ? 'bg-primary text-primary-foreground shadow-lg' : 'hover:bg-muted'}`}
+                            aria-pressed={activeTab === 'materials'}
+                            className={`px-3 py-2.5 rounded-lg text-sm font-bold transition-all ${activeTab === 'materials' ? 'bg-primary text-primary-foreground ' : 'hover:bg-muted'}`}
                         >
                             Конспекты ({materials.length})
                         </button>
                         <button
                             onClick={() => setActiveTab('tools')}
-                            className={`px-6 py-2.5 rounded-xl text-sm font-bold transition-all ${activeTab === 'tools' ? 'bg-primary text-primary-foreground shadow-lg' : 'hover:bg-muted'}`}
+                            aria-pressed={activeTab === 'tools'}
+                            className={`px-3 py-2.5 rounded-lg text-sm font-bold transition-all ${activeTab === 'tools' ? 'bg-primary text-primary-foreground ' : 'hover:bg-muted'}`}
                         >
                             Инструменты ({tools.length})
                         </button>
                         <button
                             onClick={() => setActiveTab('teachers')}
-                            className={`px-6 py-2.5 rounded-xl text-sm font-bold transition-all ${activeTab === 'teachers' ? 'bg-primary text-primary-foreground shadow-lg' : 'hover:bg-muted'}`}
+                            aria-pressed={activeTab === 'teachers'}
+                            className={`px-3 py-2.5 rounded-lg text-sm font-bold transition-all ${activeTab === 'teachers' ? 'bg-primary text-primary-foreground ' : 'hover:bg-muted'}`}
                         >
                             Преподаватели ({teachers.length})
                         </button>
                     </div>
 
-                    <h2 className="text-xl font-black flex items-center gap-3">
+                    <h2 className="text-xl font-bold flex items-center gap-3">
                         {activeTab === 'submissions' && 'Активные заявки'}
                         {activeTab === 'materials' && 'Опубликованные конспекты'}
                         {activeTab === 'tools' && 'Библиотека инструментов'}
@@ -425,11 +460,18 @@ export default function AdminDashboard() {
                     </h2>
                 </div>
 
-                <div className="bg-card border border-border rounded-3xl overflow-hidden shadow-2xl shadow-black/5 -mx-4 md:mx-0">
-                    <div className="overflow-x-auto no-scrollbar">
+                {activeTab === 'submissions' && (
+                    <p ref={moderationStatusRef} role="status" tabIndex={-1}
+                        className={moderationStatus ? 'rounded-lg border border-primary/30 bg-secondary p-3 text-sm text-primary focus-visible:outline-2 focus-visible:outline-primary' : 'sr-only'}>
+                        {moderationStatus}
+                    </p>
+                )}
+
+                <div className="bg-card border border-border rounded-xl overflow-hidden   -mx-4 md:mx-0">
+                    <div role="region" aria-label="Таблица записей" tabIndex={0} className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-primary">
                         <table className="w-full text-left min-w-[600px]">
                             <thead>
-                                <tr className="bg-secondary/50 text-muted-foreground text-[10px] font-black uppercase tracking-[0.2em] border-b border-border">
+                                <tr className="bg-secondary/50 text-muted-foreground text-[10px] font-bold uppercase tracking-[0.2em] border-b border-border">
                                     <th className="px-6 py-5">{activeTab === 'submissions' ? 'Тип' : activeTab === 'teachers' ? 'Фото' : 'Предмет'}</th>
                                     <th className="px-6 py-5">Название</th>
                                     <th className="px-6 py-5">{activeTab === 'submissions' ? 'Автор' : activeTab === 'teachers' ? 'Предметы' : 'Курс'}</th>
@@ -440,7 +482,7 @@ export default function AdminDashboard() {
                             <tbody className="divide-y divide-border">
                                 {activeTab === 'submissions' ? (
                                     submissions.map((sub) => (
-                                        <tr key={sub.id} className={`hover:bg-muted/30 transition-colors text-sm group ${sub.status === 'draft' ? 'bg-orange-500/5' : ''}`}>
+                                        <tr key={sub.id} data-submission-id={sub.id} className={`hover:bg-muted/30 transition-colors text-sm group ${sub.status === 'draft' ? 'bg-orange-500/5' : ''}`}>
                                             <td className="px-6 py-5">
                                                 <div className="flex items-center gap-3">
                                                     <div className="p-2 bg-secondary rounded-lg group-hover:bg-primary/5 transition-colors">
@@ -449,7 +491,7 @@ export default function AdminDashboard() {
                                                         {sub.type === 'tool' && <Wrench size={18} className="text-orange-500" />}
                                                     </div>
                                                     {sub.status === 'draft' && (
-                                                        <span className="text-[8px] font-black uppercase tracking-widest bg-orange-500 text-white px-1.5 py-0.5 rounded">Черновик</span>
+                                                        <span className="text-[8px] font-bold uppercase tracking-widest bg-orange-500 text-white px-1.5 py-0.5 rounded">Черновик</span>
                                                     )}
                                                 </div>
                                             </td>
@@ -458,10 +500,18 @@ export default function AdminDashboard() {
                                             <td className="px-6 py-5 text-muted-foreground text-xs">{new Date(sub.createdAt).toLocaleDateString()}</td>
                                             <td className="px-6 py-5 text-right">
                                                 <div className="flex justify-end gap-2">
-                                                    <button onClick={() => router.push(`/admin/edit/${sub.id}`)} className="p-2.5 bg-secondary hover:bg-primary hover:text-white rounded-xl transition-all"><Edit3 size={18} /></button>
-                                                    <button onClick={() => handleModeration(sub.id, 'approve')} className="p-2.5 bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500 hover:text-white rounded-xl transition-all"><Check size={18} /></button>
-                                                    <button onClick={() => handleModeration(sub.id, 'reject')} className="p-2.5 bg-destructive/10 text-destructive hover:bg-destructive hover:text-white rounded-xl transition-all"><X size={18} /></button>
+                                                    <button type="button" aria-label={`Редактировать заявку «${sub.title}»`} title="Редактировать заявку"
+                                                        aria-disabled={Boolean(moderating[sub.id])} onClick={() => { if (!pendingRows.current.has(sub.id)) router.push(`/admin/edit/${sub.id}`); }}
+                                                        className={`${actionButton} bg-secondary hover:bg-primary hover:text-primary-foreground`}><Edit3 size={18} aria-hidden /></button>
+                                                    <button type="button" aria-label={`Одобрить заявку «${sub.title}»`} title="Одобрить заявку"
+                                                        aria-disabled={Boolean(moderating[sub.id])} onClick={() => handleModeration(sub.id, sub.title, 'approve')}
+                                                        className={`${actionButton} bg-secondary text-primary hover:bg-primary hover:text-primary-foreground`}><Check size={18} aria-hidden /></button>
+                                                    <button type="button" aria-label={`Отклонить заявку «${sub.title}»`} title="Отклонить заявку"
+                                                        aria-disabled={Boolean(moderating[sub.id])} onClick={() => handleModeration(sub.id, sub.title, 'reject')}
+                                                        className={`${actionButton} bg-destructive/10 text-destructive hover:bg-destructive hover:text-destructive-foreground`}><X size={18} aria-hidden /></button>
                                                 </div>
+                                                {moderating[sub.id] && <p role="status" className="mt-2 text-xs text-muted-foreground">Сохраняем решение…</p>}
+                                                {moderationErrors[sub.id] && <p role="alert" className="mt-2 max-w-48 justify-self-end text-xs text-destructive">{moderationErrors[sub.id]}</p>}
                                             </td>
                                         </tr>
                                     ))
@@ -471,13 +521,13 @@ export default function AdminDashboard() {
                                             <td className="px-6 py-5 font-bold text-primary">
                                                 <div className="flex items-center gap-2">
                                                     {m.type === 'ai' && (
-                                                        <span className="bg-primary/20 text-primary text-[8px] px-1.5 py-0.5 rounded font-black tracking-widest leading-none">ИИ</span>
+                                                        <span className="bg-primary/20 text-primary text-[8px] px-1.5 py-0.5 rounded font-bold tracking-widest leading-none">ИИ</span>
                                                     )}
                                                     {m.subject || m.category}
                                                 </div>
                                             </td>
                                             <td className="px-6 py-5 font-bold">{m.title}</td>
-                                            <td className="px-6 py-5 font-black text-xs uppercase opacity-60">{m.course} {typeof m.course === 'number' ? 'курс' : ''}</td>
+                                            <td className="px-6 py-5 font-bold text-xs uppercase opacity-60">{m.course} {typeof m.course === 'number' ? 'курс' : ''}</td>
                                             <td className="px-6 py-5 text-muted-foreground text-xs">{new Date(m.createdAt).toLocaleDateString()}</td>
                                             <td className="px-6 py-5 text-right">
                                                 <div className="flex justify-end gap-2">
@@ -584,8 +634,10 @@ export default function AdminDashboard() {
                                                     >
                                                         <Eye size={18} />
                                                     </button>
-                                                    <button onClick={() => openEditTeacher(t)} className="p-2.5 bg-secondary hover:bg-primary hover:text-white rounded-xl transition-all"><Edit3 size={18} /></button>
-                                                    <button onClick={() => handleDeleteTeacher(t.id)} className="p-2.5 bg-destructive/10 text-destructive hover:bg-destructive hover:text-white rounded-xl transition-all"><Trash2 size={18} /></button>
+                                                    <button type="button" aria-label={`Редактировать преподавателя «${t.name}»`} title="Редактировать преподавателя" onClick={() => openEditTeacher(t)}
+                                                        className={`${actionButton} bg-secondary hover:bg-primary hover:text-primary-foreground`}><Edit3 size={18} aria-hidden /></button>
+                                                    <button type="button" aria-label={`Удалить преподавателя «${t.name}»`} title="Удалить преподавателя" onClick={() => handleDeleteTeacher(t.id)}
+                                                        className={`${actionButton} bg-destructive/10 text-destructive hover:bg-destructive hover:text-destructive-foreground`}><Trash2 size={18} aria-hidden /></button>
                                                 </div>
                                             </td>
                                         </tr>
@@ -610,10 +662,10 @@ export default function AdminDashboard() {
                 ].map(stat => (
                     <div key={stat.label} className="bg-secondary/30 border border-border/50 rounded-2xl p-6 space-y-2">
                         <div className="flex justify-between items-center text-muted-foreground">
-                            <span className="text-xs font-black uppercase tracking-widest">{stat.label}</span>
+                            <span className="text-xs font-bold uppercase tracking-widest">{stat.label}</span>
                             <stat.icon size={16} />
                         </div>
-                        <p className="text-3xl font-black">{stat.value}</p>
+                        <p className="text-3xl font-bold">{stat.value}</p>
                     </div>
                 ))}
             </div>

@@ -4,7 +4,7 @@ import { getCurrentUser } from '@/lib/auth';
 
 export async function POST(
     request: Request,
-    { params }: { params: { username: string } }
+    { params }: { params: Promise<{ username: string }> }
 ) {
     try {
         const currentUser = await getCurrentUser();
@@ -13,7 +13,7 @@ export async function POST(
         }
 
         const targetUser = await prisma.user.findUnique({
-            where: { username: params.username.toLowerCase() },
+            where: { username: (await params).username.toLowerCase() },
             select: { id: true }
         });
 

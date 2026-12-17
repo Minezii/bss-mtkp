@@ -1,17 +1,15 @@
-// Trigger Vercel rebuild: Metadata compliance fix
 import type { Metadata, Viewport } from "next";
-import { Analytics } from "@vercel/analytics/react"
-import { Inter } from "next/font/google";
+import SiteAnalytics from "@/components/SiteAnalytics";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { ThemeProvider } from "@/components/theme-provider";
 
-const inter = Inter({ subsets: ["latin", "cyrillic"] });
-
 export const metadata: Metadata = {
   title: "БСС МТКП | Большая студенческая система",
   description: "Единая точка входа для студентов МТКП: конспекты, преподаватели, инструменты.",
+  icons: { icon: { url: "/brand/rocket.svg", type: "image/svg+xml" } },
+  manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
@@ -23,7 +21,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#0f172a",
+  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#f6f5ee" }, { media: "(prefers-color-scheme: dark)", color: "#131c19" }],
 };
 
 export default function RootLayout({
@@ -32,18 +30,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="ru" className="h-full antialiased">
-      <head>
-        <link rel="manifest" href="/manifest.json" />
-      </head>
-      <body className={`${inter.className} min-h-full flex flex-col bg-background text-foreground transition-colors duration-200`}>
+    <html lang="ru" className="h-full antialiased" suppressHydrationWarning>
+      <body className="min-h-full flex flex-col bg-background text-foreground">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
           <Navbar />
-          <main className="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
+          <main id="main-content" tabIndex={-1} className="desk-frame desk-main flex-grow">
             {children}
           </main>
           <Footer />
-          <Analytics />
+          <SiteAnalytics />
         </ThemeProvider>
       </body>
     </html>

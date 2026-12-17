@@ -39,22 +39,23 @@ export default function AdminLoginPage() {
     };
 
     return (
-        <div className="min-h-[70vh] flex items-center justify-center p-4">
-            <div className="max-w-md w-full space-y-8 bg-card border border-border p-8 rounded-3xl shadow-xl">
-                <div className="text-center space-y-2">
+        <div className="flex justify-center py-8 sm:py-16">
+            <div className="max-w-md w-full space-y-8 bg-card border border-border p-5 sm:p-8 rounded-xl border-t-4 border-t-primary ">
+                <div className="space-y-2">
                     <div className="inline-flex items-center justify-center p-3 bg-primary/10 text-primary rounded-2xl mb-2">
                         <ShieldAlert size={32} />
                     </div>
-                    <h1 className="text-3xl font-black tracking-tight">Вход для Админа</h1>
-                    <p className="text-sm text-muted-foreground italic">
-                        Только для персонала БСС МТКП. Посторонним вход запрещен.
+                    <p className="font-mono text-xs font-semibold tracking-widest text-primary">БСС МТКП / МОДЕРАЦИЯ</p>
+                    <h1 className="text-3xl font-bold tracking-tight">Вход в панель</h1>
+                    <p className="text-sm text-muted-foreground">
+                        Вход для команды БСС МТКП
                     </p>
                 </div>
 
                 <form onSubmit={handleSubmit} className="space-y-6">
                     <div className="space-y-4">
                         <div className="space-y-1">
-                            <label className="text-xs font-black uppercase tracking-widest text-muted-foreground ml-1">Логин</label>
+                            <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Логин</label>
                             <input
                                 required
                                 type="text"
@@ -65,7 +66,7 @@ export default function AdminLoginPage() {
                             />
                         </div>
                         <div className="space-y-1">
-                            <label className="text-xs font-black uppercase tracking-widest text-muted-foreground ml-1">Пароль</label>
+                            <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Пароль</label>
                             <input
                                 required
                                 type="password"
@@ -87,7 +88,7 @@ export default function AdminLoginPage() {
                     <button
                         disabled={loading}
                         type="submit"
-                        className="w-full bg-primary text-primary-foreground py-4 rounded-2xl font-black text-lg flex items-center justify-center gap-3 transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50"
+                        className="w-full bg-primary text-primary-foreground py-4 rounded-2xl font-bold text-lg flex items-center justify-center gap-3 transition-all  active:scale-[0.98] disabled:opacity-50"
                     >
                         {loading ? (
                             <div className="w-6 h-6 border-4 border-primary-foreground/30 border-t-primary-foreground rounded-full animate-spin" />

@@ -1,5 +1,7 @@
 'use client';
 
+import DeskDialog from './DeskDialog';
+
 import { useState, useEffect } from 'react';
 import { X, Globe, Check, RefreshCcw } from 'lucide-react';
 
@@ -81,10 +83,12 @@ export default function PublishSummaryModal({ isOpen, onClose, onSuccess, summar
     if (!isOpen) return null;
 
     return (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-background/80 backdrop-blur-xl animate-in fade-in duration-300">
-            <div className="bg-card w-full max-w-lg rounded-[2.5rem] border border-border shadow-2xl p-8 md:p-10 relative animate-in zoom-in-95 duration-300">
+        <DeskDialog labelledBy="PublishSummaryModal-title" className="max-w-lg" onClose={onClose}>
+            <div className="relative min-w-0 p-5 pt-9 sm:p-8">
                 <button
                     onClick={onClose}
+                    aria-label="Закрыть"
+                    type="button"
                     className="absolute right-6 top-6 p-2 hover:bg-secondary rounded-full transition-colors"
                 >
                     <X size={20} />
@@ -96,7 +100,8 @@ export default function PublishSummaryModal({ isOpen, onClose, onSuccess, summar
                             <Globe size={28} />
                         </div>
                         <div>
-                            <h2 className="text-2xl font-black tracking-tight">Опубликовать на сайт</h2>
+                            <p className="mb-1 font-mono text-[10px] font-semibold tracking-widest text-primary">КОНСПЕКТЫ / ПУБЛИКАЦИЯ</p>
+                <h2 id="PublishSummaryModal-title" className="text-2xl font-bold tracking-tight">Опубликовать на сайт</h2>
                             <p className="text-muted-foreground text-sm">Этот конспект станет доступен всем студентам в общем списке.</p>
                         </div>
                     </div>
@@ -151,7 +156,7 @@ export default function PublishSummaryModal({ isOpen, onClose, onSuccess, summar
                     <button
                         onClick={handlePublish}
                         disabled={loading}
-                        className="w-full bg-primary text-primary-foreground py-5 rounded-[1.5rem] font-bold text-lg hover:scale-[1.02] transition-all active:scale-[0.98] shadow-xl shadow-primary/20 flex items-center justify-center gap-3 disabled:opacity-50 disabled:scale-100"
+                        className="w-full bg-primary text-primary-foreground py-5 rounded-xl font-bold text-lg  transition-all active:scale-[0.98]   flex items-center justify-center gap-3 disabled:opacity-50 disabled:scale-100"
                     >
                         {loading ? (
                             <RefreshCcw size={24} className="animate-spin" />
@@ -164,7 +169,7 @@ export default function PublishSummaryModal({ isOpen, onClose, onSuccess, summar
                     </button>
                 </div>
             </div>
-        </div>
+        </DeskDialog>
     );
 }
 

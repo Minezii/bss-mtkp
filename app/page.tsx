@@ -1,266 +1,198 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-import { useState, useEffect } from 'react';
-import { Search, FileText, GraduationCap, RefreshCcw, Clock, BookOpen, Zap, Send } from 'lucide-react';
+import Link from 'next/link';
+import { useState, useEffect, useSyncExternalStore } from 'react';
+import { Search, FileText, ArrowUpRight, ArrowRight, BookOpen, Plus, Send } from 'lucide-react';
 import { resolveStoredLink } from '@/lib/materialLink';
 
-interface Material {
-  id: string;
-  title: string;
-  subject: string;
-  category: string;
-  fileUrl: string;
-  content?: string;
-  downloads: number;
-  course: number;
+type Entry = { id: string; uuid?: string; title: string; subject?: string; category?: string; fileUrl?: string; course: number; createdAt: string };
+type Feed = { entries: Entry[]; error: boolean };
+const filterControl = 'min-h-11 w-full rounded-lg border border-[#7f8e83] bg-card px-2 text-sm sm:px-3 dark:border-[#7d9989] focus-visible:outline-2 focus-visible:outline-primary';
+const normalize = (text?: string) => text?.trim().toLocaleLowerCase('ru') ?? '';
+const courses = ['all', 1, 2, 3, 4] as const;
+const formatDate = new Intl.DateTimeFormat('ru', {day:'numeric', month:'short', year:'numeric'});
+
+const urlEvent = 'bss:catalog-url-change';
+const filterKeys = ['q', 'course', 'subject', 'type'] as const;
+type FilterKey = (typeof filterKeys)[number];
+
+function subscribeToCatalogUrl(notify: () => void) {
+  window.addEventListener(urlEvent, notify);
+  window.addEventListener('popstate', notify);
+  window.addEventListener('pageshow', notify);
+  return () => {
+    window.removeEventListener(urlEvent, notify);
+    window.removeEventListener('popstate', notify);
+    window.removeEventListener('pageshow', notify);
+  };
 }
 
-const courses = [1, 2, 3, 4];
+const getCatalogUrl = () => window.location.search;
+const getServerCatalogUrl = () => '';
+
+function updateCatalogUrl(updates: Partial<Record<FilterKey, string>>, mode: 'push' | 'replace' = 'push') {
+  const url = new URL(window.location.href);
+  for (const key of filterKeys) {
+    const value = updates[key];
+    if (value === undefined) continue;
+    if (value) url.searchParams.set(key, value);
+    else url.searchParams.delete(key);
+  }
+  if (url.href === window.location.href) return;
+  const path = url.pathname + url.search + url.hash;
+  if (mode === 'replace') window.history.replaceState(null, '', path);
+  else window.history.pushState(null, '', path);
+  window.dispatchEvent(new Event(urlEvent));
+}
+
+async function fetchFeed(url: string, signal: AbortSignal): Promise<Feed> {
+  try {
+    const response = await fetch(url, { signal });
+    if (!response.ok) throw new Error('Feed unavailable');
+    const entries = await response.json();
+    if (!Array.isArray(entries)) throw new Error('Invalid feed');
+    return { entries, error: false };
+  } catch {
+    return { entries: [], error: true };
+  }
+}
 
 export default function Home() {
-  const router = useRouter();
-  const [materials, setMaterials] = useState<Material[]>([]);
-  const [aiSummaries, setAiSummaries] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [selectedCourse, setSelectedCourse] = useState<number | 'all'>('all');
-  const [searchQuery, setSearchQuery] = useState('');
-
-  const fetchData = async () => {
-    setLoading(true);
-    try {
-      // Fetch separately to avoid cross-failure in Promise.all
-      const materialsFetch = fetch(`/api/materials?course=${selectedCourse}`);
-      const summariesFetch = fetch('/api/summaries/sync');
-
-      materialsFetch.then(async (res) => {
-        if (res.ok) {
-          const data = await res.json();
-          setMaterials(data);
-        }
-      }).catch(err => console.error(err));
-
-      summariesFetch.then(async (res) => {
-        if (res.ok) {
-          const data = await res.json();
-          setAiSummaries(data);
-        }
-      }).catch(err => console.error(err));
-
-      // Wait for both just for the loading state if needed, but allow partial success
-      await Promise.allSettled([materialsFetch, summariesFetch]);
-    } catch (err) {
-      console.error('[Home] Global fetch error:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [materials, setMaterials] = useState<Feed>({entries: [], error: false});
+  const [summaries, setSummaries] = useState<Feed>({entries: [], error: false});
+  const search = useSyncExternalStore(subscribeToCatalogUrl, getCatalogUrl, getServerCatalogUrl);
+  const filters = new URLSearchParams(search);
+  const courseParam = filters.get('course');
+  const course = courses.find(value => String(value) === courseParam) ?? 'all';
+  const query = filters.get('q') ?? '';
+  const subject = filters.get('subject') ?? '';
+  const type = filters.get('type') ?? '';
+  const [attempt, setAttempt] = useState(0);
+  const [waiting, setWaiting] = useState(2);
 
   useEffect(() => {
-    fetchData();
-  }, [selectedCourse]);
+    const abort = new AbortController();
+    fetchFeed('/api/materials?course=all', abort.signal).then(feed => {
+      if (!abort.signal.aborted) { setMaterials(feed); setWaiting(n => n - 1); }
+    });
+    fetchFeed('/api/summaries/sync', abort.signal).then(feed => {
+      if (!abort.signal.aborted) { setSummaries(feed); setWaiting(n => n - 1); }
+    });
+    return () => abort.abort();
+  }, [attempt]);
 
-  const filteredMaterials = materials.filter((m) => {
-    return (
-      m.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      m.subject.toLowerCase().includes(searchQuery.toLowerCase())
-    );
-  });
-
-  const filteredSummaries = aiSummaries.filter((s) => {
-    if (selectedCourse !== 'all' && s.course !== selectedCourse) return false;
-    return (
-      s.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (s.subject && s.subject.toLowerCase().includes(searchQuery.toLowerCase()))
-    );
-  });
+  const needle = normalize(query);
+  const items = [
+    ...materials.entries.map(entry => ({ entry, kind: 'material' as const, typeKey: entry.category?.trim() ? `material:${normalize(entry.category)}` : 'material', typeLabel: entry.category?.trim() || 'Материал из библиотеки' })),
+    ...summaries.entries.map(entry => ({ entry, kind: 'summary' as const, typeKey: 'irmis', typeLabel: 'Конспект из Ирмис' })),
+  ];
+  const subjectOptions = [...new Map(items.flatMap(({ entry }) => normalize(entry.subject) ? [[normalize(entry.subject), entry.subject!.trim()] as const] : [])).entries()]
+    .sort((a, b) => a[1].localeCompare(b[1], 'ru'));
+  const typeOptions = [...new Map(items.map(item => [item.typeKey, item.typeLabel])).entries()]
+    .sort((a, b) => a[1].localeCompare(b[1], 'ru'));
+  const results = items
+    .filter(({ entry, typeKey }) =>
+      (course === 'all' || Number(entry.course) === course)
+      && (!subject || normalize(entry.subject) === subject)
+      && (!type || typeKey === type)
+      && [entry.title, entry.subject].some(text => normalize(text).includes(needle)),
+    )
+    .sort((a,b) => Date.parse(b.entry.createdAt) - Date.parse(a.entry.createdAt));
+  const hasFilters = Boolean(query || course !== 'all' || (courseParam && courseParam !== 'all') || subject || type);
 
   return (
-    <div className="space-y-12">
-      {/* Hero Section */}
-      <section className="relative overflow-hidden rounded-3xl bg-primary text-primary-foreground p-6 md:p-16 shadow-2xl">
-        <div className="relative z-10 max-w-2xl">
-          <h1 className="text-3xl md:text-5xl font-extrabold mb-4 tracking-tight leading-tight">
-            Все знания в одном месте
-          </h1>
-          <p className="text-base md:text-xl text-primary-foreground/80 mb-8 leading-relaxed">
-            База конспектов, лекций и учебных материалов для студентов МТКП.
-            Делись и учись эффективнее.
-          </p>
-          <div className="flex flex-wrap gap-4">
-            <button
-              onClick={() => router.push('/submit?type=material')}
-              className="w-full sm:w-auto bg-primary-foreground text-primary px-8 py-4 rounded-2xl font-bold hover:scale-105 transition-transform shadow-lg active:scale-95"
-            >
-              Предложить свой
-            </button>
-            <a
-              href="https://t.me/BssMtkp"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="w-full sm:w-auto bg-primary-foreground/10 text-primary-foreground px-8 py-4 rounded-2xl font-bold hover:bg-primary-foreground/20 transition-all active:scale-95 flex items-center justify-center gap-2 outline-none"
-            >
-              <Send size={20} />
-              Наш Telegram
-            </a>
-            <button
-              onClick={() => router.push('/summaries')}
-              className="w-full sm:w-auto bg-primary-foreground/10 text-primary-foreground px-8 py-4 rounded-2xl font-bold hover:bg-primary-foreground/20 transition-all active:scale-95 flex items-center justify-center gap-2"
-            >
-              <BookOpen size={20} />
-              Открыть конспект из Ирмис
-            </button>
-          </div>
+    <div className="space-y-5 md:space-y-6">
+      <header className="border-b border-border pt-1 pb-3 sm:pb-4">
+        <div>
+          <p className="mb-2 text-xs font-bold tracking-widest text-primary uppercase">БСС МТКП / Библиотека</p>
+          <h1 className="text-4xl font-semibold leading-[.99] tracking-tight sm:text-5xl">Учебные материалы</h1>
+          <p className="mt-2 max-w-2xl text-base leading-relaxed text-muted-foreground">Конспекты, лекции и файлы для студентов МТКП.</p>
         </div>
-        <div className="absolute right-[-10%] bottom-[-10%] md:bottom-[-20%] opacity-10 pointer-events-none">
-          <GraduationCap size={300} className="md:w-[400px] md:h-[400px]" />
+      </header>
+
+      <section aria-labelledby="catalog-heading" className="grid gap-5 md:grid-cols-[12.5rem_1fr] lg:gap-x-8">
+          <div className="relative md:col-start-2">
+            <Search size={20} aria-hidden className="pointer-events-none absolute top-3.5 left-4 text-muted-foreground" />
+            <label htmlFor="catalog-search" className="sr-only">Поиск по названию или предмету</label>
+            <input id="catalog-search" type="search" placeholder="Название или предмет" value={query} onChange={event => updateCatalogUrl({ q: event.target.value }, 'replace')} className="min-h-12 w-full rounded-xl border border-[#7f8e83] bg-card pl-12 dark:border-[#7d9989] pr-4 focus-visible:outline-2 focus-visible:outline-primary" />
+          </div>
+
+        <div className="md:col-start-1 md:row-start-1 md:row-span-2 md:sticky md:top-24 md:self-start">
+          <h2 id="catalog-heading" className="mb-2 text-xs font-bold uppercase tracking-widest text-muted-foreground">Фильтры каталога</h2>
+          <div className="catalog-filters grid grid-cols-3 gap-1.5 sm:gap-3 md:grid-cols-1">
+            <label className="grid min-w-0 gap-1 text-xs font-semibold sm:text-sm">Курс
+              <select aria-label="Курс" className={filterControl} value={course} onChange={event => updateCatalogUrl({ course: event.target.value === 'all' ? '' : event.target.value })}>
+                {courses.map(value => <option key={value} value={value}>{value === 'all' ? 'Все' : `${value}-й курс`}</option>)}
+              </select>
+            </label>
+            <label className="grid min-w-0 gap-1 text-xs font-semibold sm:text-sm">Предмет
+              <select aria-label="Предмет" className={filterControl} value={subject} onChange={event => updateCatalogUrl({ subject: event.target.value })}>
+                <option value="">Все</option>
+                {subject && !subjectOptions.some(([key]) => key === subject) && <option value={subject}>{subject}</option>}
+                {subjectOptions.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              </select>
+            </label>
+            <label className="grid min-w-0 gap-1 text-xs font-semibold sm:text-sm">Тип <span className="sr-only">или источник</span>
+              <select aria-label="Тип или источник" className={filterControl} value={type} onChange={event => updateCatalogUrl({ type: event.target.value })}>
+                <option value="">Все</option>
+                {type && !typeOptions.some(([key]) => key === type) && <option value={type}>Выбранный тип</option>}
+                {typeOptions.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              </select>
+            </label>
+          </div>
+          <a href="https://t.me/BssMtkp" target="_blank" rel="noopener noreferrer" className="mt-3 hidden min-h-11 md:inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-primary">
+            <Send size={14} aria-hidden /> Telegram проекта <ArrowUpRight size={13} aria-hidden />
+          </a>
+          {hasFilters && <button className="mt-2 min-h-10 text-left text-sm font-bold text-primary underline" type="button" onClick={() => updateCatalogUrl({ q: '', course: '', subject: '', type: '' })}>Сбросить фильтры</button>}
+        </div>
+        <div className="min-w-0 space-y-4 md:col-start-2">
+          <p aria-live="polite" className="text-xs font-bold uppercase tracking-widest text-muted-foreground">{waiting ? 'Загрузка каталога…' : `Результаты · ${results.length}`}</p>
+          {!waiting && (materials.error || summaries.error) && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-4 py-3 text-sm" role="status">
+              <p>{materials.error && summaries.error ? 'Каталог не загрузился.' : 'Часть каталога не загрузилась.'}</p>
+              <button type="button" className="min-h-10 font-bold text-primary underline" onClick={() => {setWaiting(2); setAttempt(n => n + 1);}}>Повторить</button>
+            </div>
+          )}
+          {waiting > 0 && !results.length && <div aria-hidden className="divide-y divide-border rounded-xl border border-border bg-card">{[0, 1, 2].map(n => <div key={n} className="px-5 py-5"><div className="h-3 w-24 rounded bg-muted" /><div className="mt-2 h-4 w-2/3 rounded bg-muted" /></div>)}</div>}
+          {results.length > 0 && (
+            <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+              {results.map(({entry, kind, typeLabel}) => {
+                const link = resolveStoredLink(entry.fileUrl);
+                const external = kind === 'material' && link.kind === 'external';
+                const href = kind === 'summary' ? `/summary/${entry.uuid}` : link.kind === 'attachment' || link.kind === 'none' ? `/material/${entry.id}` : link.href;
+                const date = new Date(entry.createdAt);
+                const label = external ? ' (откроется в новой вкладке)' : '';
+                const Icon = kind === 'summary' ? BookOpen : FileText;
+                return (
+                  <li key={`${kind}-${entry.id}`}>
+                    <Link href={href} target={external ? '_blank' : undefined} rel={external ? 'noopener noreferrer' : undefined} aria-label={external ? entry.title + label : undefined} className="group grid grid-cols-[1fr_auto] min-[376px]:grid-cols-[2.4rem_1fr_auto] items-center gap-3 px-3 py-4 hover:bg-secondary/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary sm:gap-4 sm:px-5">
+                      <span className="hidden size-9 place-items-center min-[376px]:grid rounded-lg border border-border bg-background text-primary"><Icon size={17} aria-hidden /></span>
+                      <span className="min-w-0">
+                        <span className="block break-words text-xs text-muted-foreground">{typeLabel}{entry.subject?.trim() ? ` · ${entry.subject.trim()}` : ''}{entry.course ? ` · ${entry.course}-й курс` : ''}</span>
+                        <span className="mt-1 block break-words font-bold group-hover:text-primary">{entry.title}</span>
+                      </span>
+                      <span className="flex items-center gap-3 text-muted-foreground">
+                        {!Number.isNaN(date.valueOf()) && <time dateTime={date.toISOString()} className="hidden text-xs lg:inline">{formatDate.format(date)}</time>}
+                        {external ? <ArrowUpRight size={17} aria-hidden /> : <ArrowRight size={17} aria-hidden />}
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {!waiting && !results.length && !(materials.error && summaries.error) && (
+            <div className="rounded-xl border border-dashed border-border px-5 py-10">
+              <p className="font-bold">{hasFilters ? (materials.error || summaries.error ? 'В загруженной части ничего не найдено' : 'Ничего не найдено') : (materials.error || summaries.error ? 'В загруженной части нет материалов' : 'В каталоге пока нет материалов')}</p>
+            </div>
+          )}
         </div>
       </section>
-
-      {/* Filters & Search */}
-      <section className="space-y-6">
-        <div className="flex flex-col md:flex-row gap-6 md:items-center justify-between">
-          <div className="flex items-center gap-2 overflow-x-auto pb-4 md:pb-0 no-scrollbar -mx-4 px-4 md:mx-0 md:px-0">
-            <button
-              onClick={() => setSelectedCourse('all')}
-              className={`px-5 py-2.5 rounded-full whitespace-nowrap text-sm font-bold transition-all ${selectedCourse === 'all'
-                ? 'bg-primary text-primary-foreground shadow-md scale-105'
-                : 'bg-secondary text-secondary-foreground hover:bg-muted active:scale-95'
-                }`}
-            >
-              Все курсы
-            </button>
-            {courses.map((course) => (
-              <button
-                key={course}
-                onClick={() => setSelectedCourse(course)}
-                className={`px-5 py-2.5 rounded-full whitespace-nowrap text-sm font-bold transition-all ${selectedCourse === course
-                  ? 'bg-primary text-primary-foreground shadow-md scale-105'
-                  : 'bg-secondary text-secondary-foreground hover:bg-muted active:scale-95'
-                  }`}
-              >
-                {course} курс
-              </button>
-            ))}
-          </div>
-
-          <div className="relative max-w-md w-full">
-            <Search
-              className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground"
-              size={20}
-            />
-            <input
-              type="text"
-              placeholder="Поиск по предметам..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-secondary border-none rounded-2xl py-4 pl-12 pr-4 focus:ring-2 focus:ring-primary transition-all text-foreground outline-none shadow-sm"
-            />
-          </div>
+        <div className="grid gap-2 border-t border-border pt-5 sm:grid-cols-2">
+          <Link href="/submit?type=material" className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 py-2.5 text-sm font-bold hover:text-primary"><Plus size={18} aria-hidden /> Предложить материал</Link>
+          <Link href="/summaries" className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 py-2.5 text-sm font-bold hover:text-primary"><BookOpen size={18} aria-hidden /> Открыть ссылку Ирмис <ArrowRight size={16} className="ml-auto" aria-hidden /></Link>
         </div>
-
-        {/* Unified Grid */}
-        {loading ? (
-          <div className="flex flex-col items-center justify-center py-20 animate-pulse text-muted-foreground group">
-            <RefreshCcw size={48} className="animate-spin mb-4" />
-            <p className="font-bold">Загружаем знания...</p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {/* Unified Combined List */}
-            {[...filteredMaterials.map(m => ({ ...m, displayType: 'material' as const })),
-            ...filteredSummaries.map(s => ({ ...s, displayType: 'ai' as const }))]
-              .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-              .map((item: any) => (
-                item.displayType === 'material' ? (
-                  <div
-                    key={`material-${item.id}`}
-                    onClick={() => {
-                      const link = resolveStoredLink(item.fileUrl);
-
-                      // `attachment` and `none` intentionally fall through to the
-                      // material page: the placeholder is a label, not a location.
-                      if (link.kind === 'summary' || link.kind === 'internal') {
-                        router.push(link.href);
-                        return;
-                      }
-                      if (link.kind === 'external') {
-                        window.open(link.href, '_blank', 'noopener,noreferrer');
-                        return;
-                      }
-                      if (item.id) {
-                        router.push(`/material/${item.id}`);
-                        return;
-                      }
-                      alert('Файл еще не загружен или ссылка отсутствует.');
-                    }}
-                    className="group bg-[#5865F2]/5 border border-[#5865F2]/10 rounded-2xl p-6 hover:shadow-xl hover:border-[#5865F2]/30 transition-all cursor-pointer relative overflow-hidden"
-                  >
-                    <div className="flex justify-between items-start mb-4">
-                      <div className="p-3 bg-[#5865F2] text-white rounded-xl shadow-lg shadow-[#5865F2]/20">
-                        <FileText size={24} />
-                      </div>
-                      <span className="text-[10px] font-black uppercase tracking-[0.1em] text-[#5865F2] bg-[#5865F2]/10 px-3 py-1.5 rounded-full border border-[#5865F2]/20">
-                        КОНСПЕКТ
-                      </span>
-                    </div>
-                    <h3 className="text-xl font-bold mb-2 line-clamp-2 group-hover:text-[#5865F2] transition-colors pr-4">
-                      {item.title}
-                    </h3>
-                    <p className="text-muted-foreground text-sm mb-6">
-                      Предмет: <span className="text-foreground font-medium">{item.subject}</span>
-                    </p>
-                    <div className="flex justify-between items-center pt-4 border-t border-[#5865F2]/10">
-                      <div className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground">
-                        <Clock size={14} />
-                        {new Date(item.createdAt).toLocaleDateString()}
-                      </div>
-                      <span className="text-xs font-bold px-2 py-1 bg-[#5865F2]/10 text-[#5865F2] rounded-md">
-                        {item.course} курс
-                      </span>
-                    </div>
-                  </div>
-                ) : (
-                  <div
-                    key={`ai-${item.id}`}
-                    onClick={() => router.push(`/summary/${item.uuid}`)}
-                    className="group bg-[#5865F2]/5 border border-[#5865F2]/10 rounded-2xl p-6 hover:shadow-xl hover:border-[#5865F2]/30 transition-all cursor-pointer relative overflow-hidden"
-                  >
-                    <div className="flex justify-between items-start mb-4">
-                      <div className="p-3 bg-[#5865F2] text-white rounded-xl shadow-lg shadow-[#5865F2]/20">
-                        <Zap size={24} />
-                      </div>
-                      <span className="text-[10px] font-black uppercase tracking-[0.1em] text-[#5865F2] bg-[#5865F2]/10 px-3 py-1.5 rounded-full border border-[#5865F2]/20">
-                        MADE BY ИРМИС
-                      </span>
-                    </div>
-                    <h3 className="text-xl font-bold mb-2 line-clamp-2 group-hover:text-[#5865F2] transition-colors pr-4">
-                      {item.title}
-                    </h3>
-                    <p className="text-muted-foreground text-sm mb-6">
-                      Предмет: <span className="text-foreground font-medium">{item.subject || 'Общий'}</span>
-                    </p>
-                    <div className="flex justify-between items-center pt-4 border-t border-[#5865F2]/10">
-                      <div className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground">
-                        <Clock size={14} />
-                        {new Date(item.createdAt).toLocaleDateString()}
-                      </div>
-                      <span className="text-xs font-bold px-2 py-1 bg-[#5865F2]/10 text-[#5865F2] rounded-md">
-                        {item.course} курс
-                      </span>
-                    </div>
-                  </div>
-                )
-              ))}
-          </div>
-        )}
-
-        {!loading && filteredMaterials.length === 0 && filteredSummaries.length === 0 && (
-          <div className="text-center py-24 bg-secondary/50 rounded-3xl border-2 border-dashed border-border">
-            <p className="text-muted-foreground text-lg">По вашему запросу ничего не найдено.</p>
-          </div>
-        )}
-      </section>
+      <a href="https://t.me/BssMtkp" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-primary md:hidden"><Send size={14} aria-hidden /> Telegram проекта <ArrowUpRight size={13} aria-hidden /></a>
     </div>
   );
 }

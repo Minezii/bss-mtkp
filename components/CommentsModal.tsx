@@ -1,5 +1,7 @@
 'use client';
 
+import DeskDialog from './DeskDialog';
+
 import { useState, useEffect } from 'react';
 import { X, MessageSquare, ThumbsUp, ThumbsDown, User, Calendar } from 'lucide-react';
 import Link from 'next/link';
@@ -40,20 +42,20 @@ export default function CommentsModal({ teacherId, teacherName, isOpen, onClose 
     if (!isOpen) return null;
 
     return (
-        <div
-            className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm animate-in fade-in duration-200"
-            style={{ WebkitBackdropFilter: 'blur(8px)' }}
-        >
-            <div className="relative w-full max-w-2xl h-[90vh] md:h-[80vh] bg-card border border-border rounded-3xl p-5 md:p-8 shadow-2xl animate-in zoom-in-95 duration-200 flex flex-col">
+        <DeskDialog labelledBy="CommentsModal-title" className="max-w-2xl" onClose={onClose}>
+            <div className="relative min-w-0 p-5 pt-9 sm:p-8 flex h-[min(42rem,82dvh)] flex-col">
                 <button
                     onClick={onClose}
+                    aria-label="Закрыть"
+                    type="button"
                     className="absolute top-4 right-4 p-2 hover:bg-secondary rounded-full transition-colors z-10"
                 >
                     <X size={20} />
                 </button>
 
                 <div className="mb-4 md:mb-6 pr-8">
-                    <h2 className="text-xl md:text-2xl font-bold mb-1">Отзывы студентов</h2>
+                    <p className="mb-1 font-mono text-[10px] font-semibold tracking-widest text-primary">ПРЕПОДАВАТЕЛИ / ОТЗЫВЫ</p>
+                <h2 id="CommentsModal-title" className="text-xl md:text-2xl font-bold mb-1">Отзывы студентов</h2>
                     <p className="text-sm md:text-base text-muted-foreground">Преподаватель: <span className="text-foreground font-bold">{teacherName}</span></p>
                 </div>
 
@@ -101,25 +103,25 @@ export default function CommentsModal({ teacherId, teacherName, isOpen, onClose 
 
                                 <div className="grid grid-cols-2 md:grid-cols-4 gap-2 md:gap-4 p-3 bg-card/50 rounded-xl border border-border/30">
                                     <div className="flex flex-col gap-0.5">
-                                        <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground/70">Лекции</span>
+                                        <span className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground/70">Лекции</span>
                                         <StarRating rating={review.lecturesRating} size={10} />
                                     </div>
                                     <div className="flex flex-col gap-0.5">
-                                        <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground/70">Экзамены</span>
+                                        <span className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground/70">Экзамены</span>
                                         <StarRating rating={review.examsRating} size={10} />
                                     </div>
                                     <div className="flex flex-col gap-0.5">
-                                        <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground/70">Понятность</span>
+                                        <span className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground/70">Понятность</span>
                                         <StarRating rating={review.clarityRating} size={10} />
                                     </div>
                                     <div className="flex flex-col gap-0.5">
-                                        <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground/70">Справедливость</span>
+                                        <span className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground/70">Справедливость</span>
                                         <StarRating rating={review.fairnessRating} size={10} />
                                     </div>
                                 </div>
 
                                 <div className="flex items-center gap-4 pt-2">
-                                    <div className={`flex items-center gap-1.5 text-xs font-black uppercase tracking-widest ${review.isRecommended ? 'text-green-500' : 'text-red-500'}`}>
+                                    <div className={`flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest ${review.isRecommended ? 'text-green-500' : 'text-red-500'}`}>
                                         {review.isRecommended ? (
                                             <>
                                                 <ThumbsUp size={14} />
@@ -138,6 +140,6 @@ export default function CommentsModal({ teacherId, teacherName, isOpen, onClose 
                     )}
                 </div>
             </div>
-        </div>
+        </DeskDialog>
     );
 }

@@ -1,36 +1,37 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# БСС МТКП
 
-## Getting Started
+Студенческий портал МТКП: каталог учебных материалов, конспекты Ирмис, преподаватели, инструменты и заявки на публикацию.
 
-First, run the development server:
+## Локальный запуск
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+Нужны Node.js 20+ и отдельная локальная или тестовая база PostgreSQL. Не подключайте базу с реальными данными для разработки.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+1. Установите зависимости: `npm ci`.
+2. В файле `.env` задайте `DATABASE_URL` для своей тестовой базы и случайный `JWT_SECRET` (не менее 32 байт; можно получить через `openssl rand -hex 32`). При необходимости добавьте сервисные переменные согласно таблице.
+3. Сгенерируйте клиент: `npx prisma generate`.
+4. Для **новой пустой тестовой базы** загрузите схему явной командой `npx prisma db push`. Сначала проверьте адрес базы; не используйте `--accept-data-loss`.
+5. Запустите `npm run dev` и откройте http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Переменная | Назначение |
+|---|---|
+| `DATABASE_URL` | Строка подключения к PostgreSQL |
+| `JWT_SECRET` | Независимый случайный секрет для токенов (не менее 32 байт). Без него вход выключен и существующие токены не принимаются; не храните его в Git |
+| `ADMIN_PASSWORD_HASH` | Хеш пароля для входа в админку; без него не считайте админ-вход настроенным |
+| `BLOB_READ_WRITE_TOKEN` | Токен тестового Vercel Blob для реальной загрузки файлов |
+| `IRMIS_API_BASE_URL` / `IRMIS_API_TIMEOUT_MS` | Адрес и тайм-аут API Ирмис; для автономных тестов укажите локальный стенд |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### Проверка орфографии
 
-## Learn More
+`/tools/spell-check` использует встроенную проверку браузера; приложение не отправляет и не сохраняет введённый текст. Доступность подсказок и обработка текста в расширенном режиме зависят от настроек браузера и его поставщика.
 
-To learn more about Next.js, take a look at the following resources:
+## Сборка и база данных
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+`npm run build` генерирует Prisma Client и собирает Next.js. Сама сборка не применяет изменения схемы. `npm start` запускает результат сборки.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+В репозитории есть начальная миграция. Перед применением на существующей базе проверьте, что история миграций покрывает текущую схему. Для существующей базы: сначала резервная копия, сверка текущей схемы и проверка плана на копии, затем подготовка и ревью версионированных Prisma-миграций. В дальнейшем `prisma migrate deploy` запускается отдельным шагом только с подготовленной историей миграций. Не заменяйте этот процесс автоматическим `db push` на рабочей базе.
 
-## Deploy on Vercel
+### Модерация отзывов
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Раздел **Админка → Отзывы** управляет местными отзывами о преподавателях (не комментариями Ирмис). При скрытии запись и исходная дата сохраняются. Скрытый отзыв не показывается в профиле или у преподавателя и не учитывается в количестве отзывов и рейтингах. Автор может сохранить правки, но они не возвращают скрытый отзыв на сайт. Действие «Восстановить» возвращает отзыв и обновляет рейтинг.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Перед выкладкой версии с модерацией примените добавочную миграцию `20261217021000_review_visibility` на копии текущей базы, затем на рабочей базе в рамках отдельного проверенного шага. Она добавляет nullable-колонку `Review.hiddenAt` и индекс; существующие записи остаются видимыми. Для базы с полной и сверенной историей используйте `prisma migrate deploy`. Если существующая база поддерживалась через `db push` и история неполная, сначала сверяйте и согласовывайте её; не запускайте все миграции вслепую. Данные не удаляются, пересчёт старых рейтингов при миграции не требуется.

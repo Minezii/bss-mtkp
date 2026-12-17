@@ -17,7 +17,7 @@ function mapUpstreamStatus(status: number): number {
 
 export async function GET(
     _request: Request,
-    context: { params: Promise<{ uuid: string }> | { uuid: string } }
+    context: { params: Promise<{ uuid: string }> }
 ) {
     const { uuid } = await Promise.resolve(context.params);
 

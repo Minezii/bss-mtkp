@@ -21,7 +21,7 @@ export default function StarRating({
     const [hoverRating, setHoverRating] = useState(0);
 
     return (
-        <div className="flex items-center gap-1">
+        <div role={interactive ? "group" : "img"} aria-label={interactive ? "Выбрать оценку" : `Оценка: ${rating} из ${maxRating}`} className="flex flex-wrap items-center gap-1">
             {[...Array(maxRating)].map((_, i) => {
                 const starValue = i + 1;
                 const isFull = (hoverRating || rating) >= starValue;
@@ -31,10 +31,13 @@ export default function StarRating({
                         key={i}
                         type="button"
                         disabled={!interactive}
+                        aria-hidden={!interactive}
+                        aria-label={`${starValue} из ${maxRating}`}
+                        aria-pressed={interactive ? rating === starValue : undefined}
                         onMouseEnter={() => interactive && setHoverRating(starValue)}
                         onMouseLeave={() => interactive && setHoverRating(0)}
                         onClick={() => interactive && onRatingChange?.(starValue)}
-                        className={`${interactive ? 'cursor-pointer hover:scale-110' : 'cursor-default'} transition-all`}
+                        className={`${interactive ? 'min-h-8 min-w-8 cursor-pointer rounded-md hover:bg-secondary focus-visible:outline-2 focus-visible:outline-primary flex items-center justify-center' : 'cursor-default'} transition-all`}
                     >
                         <Star
                             size={size}

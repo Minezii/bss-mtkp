@@ -1,80 +1,43 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Search, BookOpen, ArrowRight, Sparkles, BookText } from 'lucide-react';
+import { ArrowRight, BookOpen } from 'lucide-react';
 
 export default function SummariesEntryPage() {
-    const [inputValue, setInputValue] = useState('');
-    const router = useRouter();
+  const [input, setInput] = useState('');
+  const [error, setError] = useState(false);
+  const router = useRouter();
 
-    const extractUuid = (str: string) => {
-        const uuidRegex = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
-        const match = str.match(uuidRegex);
-        return match ? match[0] : str.trim();
-    };
+  function open(event: React.FormEvent) {
+    event.preventDefault();
+    const id = input.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i)?.[0];
+    if (!id) { setError(true); return; }
+    router.push(`/summary/${id}`);
+  }
 
-    const handleOpen = (e: React.FormEvent) => {
-        e.preventDefault();
-        const extracted = extractUuid(inputValue);
-        if (extracted) {
-            router.push(`/summary/${extracted}`);
-        }
-    };
-
-    return (
-        <div className="min-h-[80vh] flex flex-col items-center justify-center px-4">
-            <div className="max-w-2xl w-full text-center space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
-                <div className="inline-flex items-center gap-2 px-4 py-2 bg-primary/10 text-primary rounded-full font-bold text-sm uppercase tracking-widest mb-4">
-                    <Sparkles size={16} />
-                    Ирмис Конспекты
-                </div>
-
-                <h1 className="text-4xl md:text-6xl font-black tracking-tight leading-tight">
-                    Открой конспект в <span className="text-primary italic">один клик</span>
-                </h1>
-
-                <p className="text-lg md:text-xl text-muted-foreground leading-relaxed">
-                    Вставь ссылку на конспект, чтобы просмотреть его в удобном формате.
-                </p>
-
-                <form onSubmit={handleOpen} className="relative group max-w-xl mx-auto w-full pt-4">
-                    <div className="absolute inset-0 bg-primary/20 blur-2xl group-hover:bg-primary/30 transition-all duration-500 rounded-full" />
-                    <div className="relative flex flex-col sm:flex-row gap-3 p-2 bg-card border border-border rounded-3xl shadow-2xl items-stretch sm:items-center">
-                        <div className="flex-grow relative min-w-0">
-                            <BookText className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" size={20} />
-                            <input
-                                type="text"
-                                value={inputValue}
-                                onChange={(e) => setInputValue(e.target.value)}
-                                placeholder="Вставьте ссылку..."
-                                className="w-full bg-secondary/50 border-none rounded-2xl py-4 pl-12 pr-4 outline-none focus:ring-2 focus:ring-primary transition-all font-mono text-sm"
-                            />
-                        </div>
-                        <button
-                            type="submit"
-                            className="bg-primary text-primary-foreground px-6 py-4 rounded-2xl font-bold flex items-center justify-center gap-2 hover:scale-[1.02] transition-all active:scale-95 shadow-lg shadow-primary/20 whitespace-nowrap text-sm sm:text-base"
-                        >
-                            Открыть конспект из Ирмис
-                            <ArrowRight size={20} className="shrink-0" />
-                        </button>
-                    </div>
-                </form>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-12">
-                    {[
-                        { title: 'Красиво', desc: 'Удобная верстка для чтения', icon: Sparkles },
-                        { title: 'Быстро', desc: 'Мгновенная загрузка через API', icon: ArrowRight },
-                        { title: 'Доступно', desc: 'Работает на всех устройствах', icon: BookOpen }
-                    ].map((item, i) => (
-                        <div key={i} className="p-6 bg-secondary/30 rounded-3xl border border-border/50 text-left space-y-2">
-                            <item.icon className="text-primary mb-2" size={24} />
-                            <h3 className="font-bold text-lg">{item.title}</h3>
-                            <p className="text-sm text-muted-foreground leading-relaxed">{item.desc}</p>
-                        </div>
-                    ))}
-                </div>
-            </div>
-        </div>
-    );
+  return (
+    <div className="grid gap-8 py-8 md:grid-cols-[1fr_21rem] md:gap-16 md:py-16">
+      <section>
+        <p className="mb-3 text-xs font-bold uppercase tracking-widest text-primary">БСС МТКП / Ирмис</p>
+        <h1 className="text-4xl font-semibold tracking-tight sm:text-6xl">Открыть конспект</h1>
+        <p className="mt-4 max-w-xl leading-relaxed text-muted-foreground">Вставь ссылку или идентификатор конспекта из Ирмис, чтобы открыть его здесь.</p>
+        <form onSubmit={open} className="mt-8 space-y-3">
+          <label htmlFor="irmis-link" className="block text-sm font-bold">Ссылка или идентификатор</label>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <input id="irmis-link" value={input} onChange={event => { setInput(event.target.value); setError(false); }} autoComplete="off" autoCapitalize="none" spellCheck={false} aria-invalid={error} aria-describedby={error ? 'irmis-link-error' : undefined} placeholder="Вставь ссылку на конспект" className="min-h-12 min-w-0 flex-1 rounded-xl border border-border bg-card px-4 focus-visible:outline-2 focus-visible:outline-primary" />
+            <button type="submit" className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-5 font-bold text-primary-foreground">Открыть <ArrowRight size={17} aria-hidden /></button>
+          </div>
+          {error && <p id="irmis-link-error" role="alert" className="text-sm font-semibold text-destructive">В ссылке не найден идентификатор конспекта. Проверь, что скопировал её целиком.</p>}
+        </form>
+      </section>
+      <aside className="self-end rounded-xl border border-border bg-card p-5 sm:p-6">
+        <BookOpen size={22} className="mb-4 text-primary" aria-hidden />
+        <h2 className="text-lg font-bold">Нет ссылки?</h2>
+        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Публичные конспекты Ирмис можно найти по названию или предмету в общем каталоге.</p>
+        <Link href="/" className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-primary hover:underline">Перейти в каталог <ArrowRight size={15} aria-hidden /></Link>
+      </aside>
+    </div>
+  );
 }

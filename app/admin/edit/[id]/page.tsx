@@ -228,13 +228,13 @@ export default function EditPage({ params }: { params: Promise<{ id: string }> }
     return (
         <div className="min-h-screen bg-background text-foreground pb-20">
             {/* Top Bar */}
-            <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border px-6 py-4 flex items-center justify-between">
+            <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border px-3 sm:px-6 py-3 flex flex-wrap gap-3 items-center justify-between">
                 <div className="flex items-center gap-4">
-                    <button onClick={() => router.back()} className="p-2 hover:bg-secondary rounded-xl transition-all">
+                    <button onClick={() => router.back()} aria-label="Назад" className="p-2 hover:bg-secondary rounded-xl transition-all">
                         <ChevronLeft size={24} />
                     </button>
                     <div>
-                        <h1 className="text-xl font-black flex items-center gap-2">
+                        <h1 className="text-xl font-bold flex items-center gap-2">
                             {submission.type === 'material' && <FileText size={20} className="text-blue-500" />}
                             {submission.type === 'teacher' && <UserPlus size={20} className="text-emerald-500" />}
                             {submission.type === 'tool' && <Wrench size={20} className="text-orange-500" />}
@@ -247,28 +247,28 @@ export default function EditPage({ params }: { params: Promise<{ id: string }> }
                     <button
                         onClick={() => handleAction('save_draft')}
                         disabled={isSaving}
-                        className="bg-secondary text-secondary-foreground px-6 py-2.5 rounded-xl font-black text-sm hover:bg-muted transition-all active:scale-95 disabled:opacity-50"
+                        className="bg-secondary text-secondary-foreground px-3 sm:px-6 py-2.5 rounded-xl font-bold text-sm hover:bg-muted transition-all active:scale-95 disabled:opacity-50"
                     >
                         В черновики
                     </button>
                     <button
                         onClick={() => handleAction('approve')}
                         disabled={isSaving}
-                        className="bg-primary text-primary-foreground px-6 py-2.5 rounded-xl font-black text-sm hover:scale-105 transition-all shadow-lg shadow-primary/20 active:scale-95 disabled:opacity-50"
+                        className="bg-primary text-primary-foreground px-3 sm:px-6 py-2.5 rounded-xl font-bold text-sm  transition-all   active:scale-95 disabled:opacity-50"
                     >
                         Опубликовать
                     </button>
                 </div>
             </header>
 
-            <main className="max-w-[1600px] mx-auto p-6 md:p-10">
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
+            <section className="max-w-[1200px] mx-auto px-0 py-5 sm:p-6">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                     {/* Left Side: Editor */}
                     <div className="space-y-8">
                         {/* Meta Fields */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div className="space-y-2">
-                                <label className="text-xs font-black uppercase tracking-widest text-muted-foreground ml-1">Заголовок</label>
+                                <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Заголовок</label>
                                 <input
                                     value={title}
                                     onChange={(e) => setTitle(e.target.value)}
@@ -277,7 +277,7 @@ export default function EditPage({ params }: { params: Promise<{ id: string }> }
                             </div>
                             {submission.type === 'material' && (
                                 <div className="space-y-2">
-                                    <label className="text-xs font-black uppercase tracking-widest text-muted-foreground ml-1">Предмет</label>
+                                    <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Предмет</label>
                                     <input
                                         value={subject}
                                         onChange={(e) => setSubject(e.target.value)}
@@ -288,7 +288,7 @@ export default function EditPage({ params }: { params: Promise<{ id: string }> }
                             )}
                             {submission.type === 'material' && (
                                 <div className="space-y-2">
-                                    <label className="text-xs font-black uppercase tracking-widest text-muted-foreground ml-1">Группа</label>
+                                    <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Группа</label>
                                     <input
                                         value={group}
                                         onChange={(e) => setGroup(e.target.value)}
@@ -299,7 +299,7 @@ export default function EditPage({ params }: { params: Promise<{ id: string }> }
                             )}
                             {submission.type === 'teacher' && (
                                 <div className="space-y-2">
-                                    <label className="text-xs font-black uppercase tracking-widest text-muted-foreground ml-1">Ссылка на фото</label>
+                                    <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Ссылка на фото</label>
                                     <div className="relative">
                                         <input
                                             value={imageUrl}
@@ -313,7 +313,7 @@ export default function EditPage({ params }: { params: Promise<{ id: string }> }
                             )}
                             {submission.type === 'tool' && (
                                 <div className="space-y-2">
-                                    <label className="text-xs font-black uppercase tracking-widest text-muted-foreground ml-1">Категория</label>
+                                    <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Категория</label>
                                     <select
                                         value={category}
                                         onChange={(e) => setCategory(e.target.value)}
@@ -331,20 +331,20 @@ export default function EditPage({ params }: { params: Promise<{ id: string }> }
                         {/* Formatting Toolbar & Content */}
                         <div className="space-y-4">
                             <div className="flex items-center justify-between ml-1">
-                                <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">
+                                <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
                                     {submission.type === 'teacher' ? 'Предметы' : 'Содержимое'}
                                 </label>
                                 {submission.type !== 'teacher' && (
-                                    <div className="flex bg-secondary p-1 rounded-xl shadow-inner">
+                                    <div className="flex bg-secondary p-1 rounded-xl ">
                                         <button
                                             onClick={() => setActiveTab('edit')}
-                                            className={`px-4 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all ${activeTab === 'edit' ? 'bg-background text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
+                                            className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'edit' ? 'bg-background text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
                                         >
                                             Редактор
                                         </button>
                                         <button
                                             onClick={() => setActiveTab('preview')}
-                                            className={`px-4 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all ${activeTab === 'preview' ? 'bg-background text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
+                                            className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'preview' ? 'bg-background text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
                                         >
                                             Превью
                                         </button>
@@ -375,7 +375,7 @@ export default function EditPage({ params }: { params: Promise<{ id: string }> }
                                         <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" size={20} />
 
                                         {subjectSearch && filteredSubjects.length > 0 && (
-                                            <div className="absolute top-full left-0 w-full mt-2 bg-card border border-border rounded-2xl shadow-2xl z-10 max-h-60 overflow-y-auto no-scrollbar">
+                                            <div className="absolute top-full left-0 w-full mt-2 bg-card border border-border rounded-2xl  z-10 max-h-60 overflow-y-auto no-scrollbar">
                                                 {filteredSubjects.map(s => (
                                                     <button
                                                         key={s.id}
@@ -393,7 +393,7 @@ export default function EditPage({ params }: { params: Promise<{ id: string }> }
                                     </div>
                                 </div>
                             ) : (
-                                <div className="border border-border rounded-[2rem] overflow-hidden bg-card shadow-xl shadow-black/5 min-h-[500px] flex flex-col">
+                                <div className="border border-border rounded-xl overflow-hidden bg-card   min-h-[500px] flex flex-col">
                                     {activeTab === 'edit' ? (
                                         <>
                                             <div className="flex items-center gap-1 p-2 bg-secondary/50 border-b border-border overflow-x-auto no-scrollbar">
@@ -412,7 +412,7 @@ export default function EditPage({ params }: { params: Promise<{ id: string }> }
                                                     title="Автоформатирование"
                                                 >
                                                     <Sparkles size={18} className="group-hover:rotate-12 transition-transform" />
-                                                    <span className="text-[10px] font-black uppercase tracking-widest hidden sm:inline">Магия</span>
+                                                    <span className="text-[10px] font-bold uppercase tracking-widest hidden sm:inline">Магия</span>
                                                 </button>
                                             </div>
                                             <textarea
@@ -426,7 +426,7 @@ export default function EditPage({ params }: { params: Promise<{ id: string }> }
                                         </>
                                     ) : (
                                         <div className="p-8 bg-background h-full overflow-y-auto max-h-[600px] no-scrollbar">
-                                            <h2 className="text-3xl font-black mb-10 tracking-tight">{title || 'Заголовок конспекта'}</h2>
+                                            <h2 className="text-3xl font-bold mb-10 tracking-tight">{title || 'Заголовок конспекта'}</h2>
                                             <SummaryRenderer data={parseMarkdownToBlocks(content)} />
                                         </div>
                                     )}
@@ -437,27 +437,27 @@ export default function EditPage({ params }: { params: Promise<{ id: string }> }
 
                     {/* Right Side: Preview */}
                     <div className="space-y-6">
-                        <label className="text-xs font-black uppercase tracking-widest text-muted-foreground ml-1 flex items-center gap-2">
+                        <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1 flex items-center gap-2">
                             <Eye size={12} /> Предпросмотр карточки
                         </label>
 
                         <div className="p-10 bg-secondary/10 rounded-[3rem] border border-dashed border-border flex items-center justify-center min-h-[500px]">
                             {submission.type === 'material' && (
-                                <div className="w-full max-w-sm bg-card border border-border rounded-3xl p-8 shadow-2xl hover:scale-[1.02] transition-transform">
+                                <div className="w-full max-w-sm bg-card border border-border rounded-xl p-8   transition-transform">
                                     <div className="flex justify-between items-start mb-6">
                                         <div className="p-4 bg-primary text-primary-foreground rounded-2xl">
                                             <FileText size={32} />
                                         </div>
-                                        <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground bg-secondary px-3 py-1.5 rounded-full">
+                                        <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground bg-secondary px-3 py-1.5 rounded-full">
                                             {category}
                                         </span>
                                     </div>
-                                    <h3 className="text-2xl font-black mb-3 line-clamp-2 leading-tight">{title || 'Заголовок'}</h3>
+                                    <h3 className="text-2xl font-bold mb-3 line-clamp-2 leading-tight">{title || 'Заголовок'}</h3>
                                     <p className="text-muted-foreground text-sm mb-8 leading-relaxed">
                                         Предмет: <span className="text-foreground font-bold">{subject || '...'}</span>
                                     </p>
                                     <div className="flex justify-between items-center pt-6 border-t border-border">
-                                        <span className="text-[10px] font-black px-4 py-2 bg-primary/10 text-primary rounded-full uppercase tracking-widest">
+                                        <span className="text-[10px] font-bold px-4 py-2 bg-primary/10 text-primary rounded-full uppercase tracking-widest">
                                             {course} курс
                                         </span>
                                         {group && <span className="text-xs font-bold text-muted-foreground italic">{group}</span>}
@@ -466,7 +466,7 @@ export default function EditPage({ params }: { params: Promise<{ id: string }> }
                             )}
 
                             {submission.type === 'teacher' && (
-                                <div className="w-full max-w-sm bg-card border border-border rounded-[2.5rem] p-8 shadow-2xl overflow-hidden hover:scale-[1.02] transition-transform">
+                                <div className="w-full max-w-sm bg-card border border-border rounded-xl p-8  overflow-hidden  transition-transform">
                                     <div className="flex items-center gap-5 mb-8">
                                         <div className="w-20 h-20 bg-secondary rounded-2xl flex items-center justify-center text-muted-foreground overflow-hidden border border-border">
                                             {imageUrl ? (
@@ -476,11 +476,11 @@ export default function EditPage({ params }: { params: Promise<{ id: string }> }
                                             )}
                                         </div>
                                         <div className="flex-grow">
-                                            <h3 className="text-xl font-black leading-tight">{title || 'Имя преподавателя'}</h3>
+                                            <h3 className="text-xl font-bold leading-tight">{title || 'Имя преподавателя'}</h3>
                                         </div>
                                     </div>
                                     <div className="space-y-2">
-                                        <p className="text-[10px] font-black text-muted-foreground uppercase tracking-wider ml-1">Ведет предметы:</p>
+                                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider ml-1">Ведет предметы:</p>
                                         <div className="flex flex-wrap gap-2">
                                             {selectedSubjects.map((s, i) => (
                                                 <span key={i} className="px-3 py-1.5 bg-muted rounded-xl text-[10px] font-bold uppercase tracking-tight">{s}</span>
@@ -492,14 +492,14 @@ export default function EditPage({ params }: { params: Promise<{ id: string }> }
                             )}
 
                             {submission.type === 'tool' && (
-                                <div className="w-full max-w-sm bg-card border border-border rounded-3xl p-8 shadow-2xl flex items-center gap-6 hover:scale-[1.02] transition-transform">
-                                    <div className="p-4 bg-orange-500/10 text-orange-500 rounded-2xl shadow-inner shadow-orange-500/5">
+                                <div className="w-full max-w-sm bg-card border border-border rounded-xl p-8  flex items-center gap-6  transition-transform">
+                                    <div className="p-4 bg-orange-500/10 text-orange-500 rounded-2xl  shadow-orange-500/5">
                                         <Wrench size={32} />
                                     </div>
                                     <div className="space-y-1">
                                         <div className="flex justify-between items-center">
-                                            <h3 className="font-black text-xl leading-tight">{title || 'Инструмент'}</h3>
-                                            <span className="text-[8px] font-black uppercase tracking-widest bg-orange-500/10 text-orange-500 px-2 py-1 rounded-md">
+                                            <h3 className="font-bold text-xl leading-tight">{title || 'Инструмент'}</h3>
+                                            <span className="text-[8px] font-bold uppercase tracking-widest bg-orange-500/10 text-orange-500 px-2 py-1 rounded-md">
                                                 {category}
                                             </span>
                                         </div>
@@ -510,7 +510,7 @@ export default function EditPage({ params }: { params: Promise<{ id: string }> }
                         </div>
                     </div>
                 </div>
-            </main>
+            </section>
         </div>
     );
 }

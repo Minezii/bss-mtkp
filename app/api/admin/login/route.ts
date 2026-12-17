@@ -1,17 +1,13 @@
 import { NextResponse } from 'next/server';
-import { SignJWT } from 'jose';
+import { sessionKeyConfigured, signSession } from '@/lib/sessionToken';
 import { crypto } from 'next/dist/compiled/@edge-runtime/primitives';
 
 export const dynamic = 'force-dynamic';
 
-const JWT_SECRET = process.env.JWT_SECRET;
-if (!JWT_SECRET && process.env.NODE_ENV === 'production') {
-    console.error('CRITICAL: JWT_SECRET environment variable is missing for Admin Login!');
-}
-const SECRET = new TextEncoder().encode(JWT_SECRET || 'temp_dev_secret_only_for_local_development');
-
-
 export async function POST(request: Request) {
+    if (!sessionKeyConfigured()) {
+        return NextResponse.json({ error: 'Вход временно недоступен' }, { status: 503 });
+    }
     try {
         const { login, password } = await request.json();
 
@@ -39,11 +35,7 @@ export async function POST(request: Request) {
         }
 
         // Создаем JWT токен (валиден 24 часа)
-        const token = await new SignJWT({ role: 'admin' })
-            .setProtectedHeader({ alg: 'HS256' })
-            .setIssuedAt()
-            .setExpirationTime('24h')
-            .sign(SECRET);
+        const token = await signSession({ role: 'admin' });
 
         const response = NextResponse.json({ success: true });
 

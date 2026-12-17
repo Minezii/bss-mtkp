@@ -33,7 +33,7 @@ async function main() {
 
     for (const teacher of teachers) {
         const stats = await prisma.review.aggregate({
-            where: { teacherId: teacher.id },
+            where: { teacherId: teacher.id, hiddenAt: null },
             _avg: {
                 rating: true,
                 lecturesRating: true,

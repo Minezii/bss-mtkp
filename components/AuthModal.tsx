@@ -1,5 +1,7 @@
 'use client';
 
+import DeskDialog from './DeskDialog';
+
 import { useState } from 'react';
 import { X, User, Lock, Users } from 'lucide-react';
 
@@ -68,30 +70,30 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
     };
 
     return (
-        <div
-            className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm animate-in fade-in duration-200"
-            style={{ WebkitBackdropFilter: 'blur(8px)' }}
-        >
-            <div className="relative w-full max-w-md bg-card border border-border rounded-3xl p-6 md:p-8 shadow-2xl animate-in zoom-in-95 duration-200">
+        <DeskDialog labelledBy="AuthModal-title" className="max-w-md" onClose={onClose}>
+            <div className="relative min-w-0 p-5 pt-9 sm:p-8">
                 <button
                     onClick={onClose}
+                    aria-label="Закрыть"
+                    type="button"
                     className="absolute top-4 right-4 p-2 hover:bg-secondary rounded-full transition-colors"
                 >
                     <X size={20} />
                 </button>
 
-                <h2 className="text-2xl font-bold mb-6 text-center">
+                <p className="mb-1 font-mono text-[10px] font-semibold tracking-widest text-primary">АККАУНТ / ДОСТУП</p>
+                <h2 id="AuthModal-title" className="text-2xl font-bold mb-6">
                     {isLogin ? 'Вход в аккаунт' : 'Регистрация студента'}
                 </h2>
 
                 <form onSubmit={handleSubmit} className="space-y-4">
                     <div className="space-y-2">
-                        <label className="text-sm font-bold ml-1">Никнейм</label>
+                        <label htmlFor="desk-login-name" className="text-sm font-bold ml-1">Никнейм</label>
                         <div className="relative">
                             <User className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
                             <input
                                 required
-                                type="text"
+                                id="desk-login-name" autoComplete="username" type="text"
                                 value={formData.username}
                                 onChange={(e) => setFormData({ ...formData, username: e.target.value })}
                                 className="w-full bg-secondary border-none rounded-2xl py-3.5 pl-12 pr-4 focus:ring-2 focus:ring-primary outline-none transition-all"
@@ -101,12 +103,12 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
                     </div>
 
                     <div className="space-y-2">
-                        <label className="text-sm font-bold ml-1">Пароль</label>
+                        <label htmlFor="desk-login-password" className="text-sm font-bold ml-1">Пароль</label>
                         <div className="relative">
                             <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
                             <input
                                 required
-                                type="password"
+                                id="desk-login-password" autoComplete={isLogin ? "current-password" : "new-password"} type="password"
                                 value={formData.password}
                                 onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                                 className="w-full bg-secondary border-none rounded-2xl py-3.5 pl-12 pr-4 focus:ring-2 focus:ring-primary outline-none transition-all"
@@ -117,12 +119,12 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
 
                     {!isLogin && (
                         <div className="space-y-2">
-                            <label className="text-sm font-bold ml-1">Подтвердите пароль</label>
+                            <label htmlFor="desk-confirm-password" className="text-sm font-bold ml-1">Подтвердите пароль</label>
                             <div className="relative">
                                 <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
                                 <input
                                     required
-                                    type="password"
+                                    id="desk-confirm-password" autoComplete="new-password" type="password"
                                     value={formData.confirmPassword}
                                     onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
                                     className="w-full bg-secondary border-none rounded-2xl py-3.5 pl-12 pr-4 focus:ring-2 focus:ring-primary outline-none transition-all"
@@ -154,6 +156,6 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
                     </button>
                 </p>
             </div>
-        </div>
+        </DeskDialog>
     );
 }
