@@ -1,15 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowRight, BookOpen, FileText } from 'lucide-react';
+import { ArrowRight, ChevronDown, RotateCw, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { summaryUuidFromFileUrl } from '@/lib/materialLink';
+import styles from './telegram.module.css';
 
-type Item = { href: string; title: string; subject: string; course: number; kind: 'material' | 'summary'; time: number };
+type Item = { href: string; title: string; subject: string; category: string; course: number; kind: 'material' | 'summary'; time: number };
 type Feed = { items: Item[]; error: boolean };
 const empty: Feed = { items: [], error: false };
 const clean = (text: string) => text.trim().toLocaleLowerCase('ru');
-const fields = 'min-h-11 min-w-0 w-full rounded-lg border border-border bg-card px-3 text-base focus-visible:outline-2 focus-visible:outline-primary';
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 function readItem(raw: unknown, kind: Item['kind']): Item | null {
@@ -28,6 +28,7 @@ function readItem(raw: unknown, kind: Item['kind']): Item | null {
     }
     return {
         href, kind, title: row.title.trim(), subject: typeof row.subject === 'string' ? row.subject.trim() : '',
+        category: typeof row.category === 'string' ? row.category.trim() : '',
         course: typeof row.course === 'number' && [1, 2, 3, 4].includes(row.course) ? row.course : 0,
         time: typeof row.createdAt === 'string' ? Date.parse(row.createdAt) || 0 : 0,
     };
@@ -46,6 +47,25 @@ async function load(kind: Item['kind'], signal: AbortSignal): Promise<Feed> {
     } catch {
         return { items: [], error: true };
     }
+}
+
+function CatalogCover({ category, number }: { category: string; number: number }) {
+    const pattern = category === 'irmis' ? 'orbit'
+        : /лаборат|практик/.test(category) ? 'grid'
+        : /лекци/.test(category) ? 'waves'
+        : /конспект/.test(category) ? 'hatch' : 'dots';
+    return (
+        <span className={styles.cover} data-pattern={pattern} aria-hidden>
+            {String(number).padStart(2, '0')}
+            <svg viewBox="0 0 40 15" fill="none" stroke="currentColor" preserveAspectRatio="none">
+                {pattern === 'grid' && <path d="M0 2h40M0 7h40M0 12h40M4 0v15M9 0v15M14 0v15M19 0v15M24 0v15M29 0v15M34 0v15M39 0v15" />}
+                {pattern === 'waves' && <path d="M-2 2q6-4 12 0t12 0t12 0t12 0M-2 7q6-4 12 0t12 0t12 0t12 0M-2 12q6-4 12 0t12 0t12 0t12 0" />}
+                {pattern === 'hatch' && <path d="M-12 15 3 0M-6 15 9 0M0 15 15 0M6 15 21 0M12 15 27 0M18 15 33 0M24 15 39 0M30 15 45 0M36 15 51 0" />}
+                {pattern === 'dots' && <path d="M1 3h39M3 8h37M1 13h39" strokeDasharray="2 3" strokeWidth="2" />}
+                {pattern === 'orbit' && <path d="M0 15a20 14 0 0 1 40 0M5 15a15 11 0 0 1 30 0M10 15a10 8 0 0 1 20 0M15 15a5 5 0 0 1 10 0" />}
+            </svg>
+        </span>
+    );
 }
 
 export default function MiniCatalog() {
@@ -79,45 +99,82 @@ export default function MiniCatalog() {
     const filtered = query.trim() || course || subject;
 
     return (
-        <section aria-label="Каталог" className="space-y-3">
-            <label className="grid gap-1 text-sm font-medium">Поиск
-                <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Название или предмет" className={fields} />
-            </label>
-            <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2">
-                <label className="grid min-w-0 gap-1 text-sm font-medium">Курс
-                    <select aria-label="Курс" className={fields} value={course} onChange={event => setCourse(event.target.value)}>
-                        <option value="">Все курсы</option>
+        <section aria-label="Каталог">
+            <div className={styles.atlas}>
+                <svg aria-hidden className={styles.diagram} viewBox="0 0 190 100" fill="none" stroke="currentColor">
+                    <path d="M6 48H188M82 0l44 100M12 89 184 12" strokeDasharray="2 4" opacity=".8" />
+                    <path d="M23 20h8m-4-4v8m126 57h8m-4-4v8M40 43v10m124-10v10" />
+                    <circle cx="103" cy="47" r="49" strokeDasharray="1 3" strokeWidth="2.5" opacity=".8" />
+                    <circle cx="103" cy="47" r="57" opacity=".4" />
+                    <path d="M28 0v100M174 0v100M0 20h190M0 81h190" opacity=".15" />
+                    <g transform="translate(103 47) rotate(-24)">
+                        <ellipse rx="87" ry="20" stroke="#d7e5ff" />
+                        <circle r="36" fill="#173664" stroke="#d7e5ff" />
+                        <ellipse cy="-19" rx="30" ry="8" />
+                        <ellipse cy="19" rx="30" ry="8" />
+                        <ellipse rx="14" ry="36" />
+                        <ellipse rx="29" ry="36" />
+                        <ellipse rx="36" ry="11" />
+                        <path d="M-36 0h72M0-36v72" />
+                        <path d="M-87 0a87 20 0 0 0 174 0" stroke="#d7e5ff" />
+                        <circle cx="-57" cy="15" r="6" fill="#ffc55d" stroke="#102345" strokeWidth="2" />
+                        <circle cx="48" cy="-17" r="2" fill="#fff" stroke="none" />
+                    </g>
+                </svg>
+                <h1>Учебные материалы</h1>
+                <label className={styles.search}>
+                    <span className="sr-only">Поиск</span>
+                    <Search size={20} aria-hidden />
+                    <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Название или предмет" />
+                </label>
+            </div>
+            <div className={styles.filters}>
+                <label>Курс
+                    <select aria-label="Курс" value={course} onChange={event => setCourse(event.target.value)}>
+                        <option value="">Все</option>
                         {[1, 2, 3, 4].map(number => <option key={number} value={number}>{number}-й курс</option>)}
                     </select>
+                    <ChevronDown size={16} aria-hidden />
                 </label>
-                <label className="grid min-w-0 gap-1 text-sm font-medium">Предмет
-                    <select aria-label="Предмет" className={fields} value={subject} onChange={event => setSubject(event.target.value)}>
-                        <option value="">Все предметы</option>
+                <label>Предмет
+                    <select aria-label="Предмет" value={subject} onChange={event => setSubject(event.target.value)}>
+                        <option value="">Все</option>
                         {subject && !subjects.some(([value]) => value === subject) && <option value={subject}>{subject}</option>}
                         {subjects.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
                     </select>
+                    <ChevronDown size={16} aria-hidden />
                 </label>
             </div>
-            {filtered && <button type="button" className="min-h-11 text-sm font-semibold text-primary underline" onClick={() => { setQuery(''); setCourse(''); setSubject(''); }}>Сбросить фильтры</button>}
-            <p aria-live="polite" className="text-sm text-muted-foreground">
-                {loading ? 'Загрузка каталога…' : totalFailure ? 'Каталог не загрузился.' : `Результаты: ${matches.length}`}
-            </p>
-            {!loading && errors && <div className="flex flex-wrap items-center justify-between gap-x-3 rounded-lg border border-border bg-card px-3 py-1 text-sm">
-                {!totalFailure && <p role="status">Часть каталога не загрузилась.</p>}
-                <button type="button" className="min-h-11 font-semibold text-primary underline" onClick={() => setAttempt(n => n + 1)}>Повторить</button>
-            </div>}
-            {!loading && !totalFailure && !matches.length && <p className="rounded-lg border border-dashed border-border px-3 py-5 text-sm">{filtered ? (errors ? 'В загруженной части ничего не найдено.' : 'Ничего не найдено.') : (errors ? 'В загруженной части нет материалов.' : 'Материалов пока нет.')}</p>}
-            {matches.length > 0 && <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+            <div className={styles.status}>
+                <p aria-live="polite">
+                    {loading ? 'Загрузка каталога…' : totalFailure ? 'Каталог не загрузился.' : `Результаты: ${matches.length}`}
+                </p>
+                {filtered && <button type="button" onClick={() => { setQuery(''); setCourse(''); setSubject(''); }}>Сбросить фильтры</button>}
+            </div>
+            {!loading && errors && (
+                <div className={styles.notice}>
+                    {!totalFailure && <p role="status">Часть каталога не загрузилась.</p>}
+                    <button type="button" onClick={() => setAttempt(n => n + 1)}>
+                        <RotateCw size={16} aria-hidden /> Повторить
+                    </button>
+                </div>
+            )}
+            {!loading && !totalFailure && !matches.length && (
+                <p className={styles.empty} role="status">
+                    {filtered ? (errors ? 'В загруженной части ничего не найдено.' : 'Ничего не найдено.') : (errors ? 'В загруженной части нет материалов.' : 'Материалов пока нет.')}
+                </p>
+            )}
+            {matches.length > 0 && <ul>
                 {matches.map((item, index) => {
-                    const Icon = item.kind === 'summary' ? BookOpen : FileText;
+                    const label = item.kind === 'summary' ? 'Ирмис' : item.category || 'Материал';
                     return <li key={item.kind + item.href + index}>
-                        <Link prefetch={false} href={item.href} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-3 py-3 hover:bg-secondary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary">
-                            <Icon size={17} className="text-primary" aria-hidden />
-                            <span className="min-w-0 [overflow-wrap:anywhere]">
-                                <span className="block text-xs text-muted-foreground">{[item.kind === 'summary' ? 'Ирмис' : 'Материал', item.subject, item.course && item.course + '-й курс'].filter(Boolean).join(' · ')}</span>
-                                <span className="block font-semibold">{item.title}</span>
+                        <Link prefetch={false} href={item.href} className={styles.record}>
+                            <CatalogCover category={item.kind === 'summary' ? 'irmis' : clean(item.category)} number={index + 1} />
+                            <span>
+                                <strong>{item.title}</strong>
+                                <span>{[label, item.subject, item.course && item.course + '-й курс'].filter(Boolean).join(' · ')}</span>
                             </span>
-                            <ArrowRight size={16} aria-hidden />
+                            <ArrowRight size={17} aria-hidden />
                         </Link>
                     </li>;
                 })}
