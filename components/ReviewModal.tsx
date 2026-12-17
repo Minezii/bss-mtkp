@@ -3,7 +3,7 @@
 import DeskDialog from './DeskDialog';
 import LegalLinks from './LegalLinks';
 
-import { useState, useEffect, type FormEvent, type ReactElement } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, type FormEvent, type ReactElement } from 'react';
 import { Star, X, ThumbsUp, ThumbsDown } from 'lucide-react';
 
 interface ReviewModalProps {
@@ -33,7 +33,25 @@ function RatingField({ name, label, value, onChange }: { name: string; label: st
     );
 }
 
-export default function ReviewModal({ teacherId, teacherName, isOpen, onClose, onSuccess, user }: ReviewModalProps): ReactElement | null {
+type ActiveReviewProps = Omit<ReviewModalProps, 'isOpen' | 'user'> & { userId: number | null };
+type ExistingReview = {
+    userId: number;
+    lecturesRating: number;
+    examsRating: number;
+    clarityRating: number;
+    fairnessRating: number;
+    content: string | null;
+    isRecommended: boolean;
+};
+
+export default function ReviewModal({ isOpen, user, ...props }: ReviewModalProps): ReactElement | null {
+    if (!isOpen) return null;
+    const userId = typeof user?.id === 'number' && Number.isSafeInteger(user.id) && user.id > 0 ? user.id : null;
+    // A different teacher or account gets a fresh editor, even if the dialog remains open.
+    return <ReviewEditor key={`${props.teacherId}:${userId ?? 'anonymous'}`} userId={userId} {...props} />;
+}
+
+function ReviewEditor({ teacherId, teacherName, onClose, onSuccess, userId }: ActiveReviewProps): ReactElement {
     const [ratings, setRatings] = useState({
         lectures: 0,
         exams: 0,
@@ -46,58 +64,92 @@ export default function ReviewModal({ teacherId, teacherName, isOpen, onClose, o
     const [error, setError] = useState('');
     const [isEditing, setIsEditing] = useState(false);
 
-    useEffect(() => {
-        if (isOpen && teacherId && user) {
-            fetchExistingReview();
-        } else if (!isOpen) {
-            // Reset when closing
-            setRatings({ lectures: 0, exams: 0, clarity: 0, fairness: 0 });
-            setContent('');
-            setIsRecommended(true);
-            setIsEditing(false);
-            setError('');
-        }
-    }, [isOpen, teacherId, user]);
+    const [reviewState, setReviewState] = useState<'pending' | 'ready' | 'error'>('pending');
+    const [attempt, setAttempt] = useState(0);
+    const activeLoad = useRef<AbortController | null>(null);
+    const activeSave = useRef<AbortController | null>(null);
 
-    const fetchExistingReview = async () => {
-        try {
-            const res = await fetch(`/api/teachers/${teacherId}/reviews`);
-            if (res.ok) {
-                const reviews = await res.json();
-                const myReview = reviews.find((r: any) => r.userId === user.id);
+    useLayoutEffect(() => () => {
+        activeLoad.current?.abort();
+        activeSave.current?.abort();
+        activeLoad.current = null;
+        activeSave.current = null;
+    }, []);
+
+    useEffect(() => {
+        if (userId === null) return;
+        const controller = new AbortController();
+        activeLoad.current = controller;
+        const current = () => activeLoad.current === controller && !controller.signal.aborted;
+
+        async function load() {
+            try {
+                const res = await fetch(`/api/teachers/${teacherId}/reviews`, { signal: controller.signal, cache: 'no-store' });
+                if (!current()) return;
+                if (!res.ok) throw new Error();
+                const reviews: unknown = await res.json();
+                if (!current()) return;
+                if (!Array.isArray(reviews)) throw new Error();
+                const myReview = reviews.find((row: ExistingReview | null) => row?.userId === userId);
                 if (myReview) {
                     setRatings({
                         lectures: myReview.lecturesRating,
                         exams: myReview.examsRating,
                         clarity: myReview.clarityRating,
-                        fairness: myReview.fairnessRating
+                        fairness: myReview.fairnessRating,
                     });
                     setContent(myReview.content || '');
                     setIsRecommended(myReview.isRecommended);
                     setIsEditing(true);
                 }
+                setReviewState('ready');
+            } catch {
+                if (current()) setReviewState('error');
+            } finally {
+                if (current()) activeLoad.current = null;
             }
-        } catch (err) {
-            console.error('Failed to fetch existing review:', err);
         }
+
+        // Skip the development effect replay before starting HTTP.
+        const timer = setTimeout(() => { void load(); }, 0);
+        return () => {
+            clearTimeout(timer);
+            controller.abort();
+            if (activeLoad.current === controller) activeLoad.current = null;
+        };
+    }, [attempt, teacherId, userId]);
+
+    const close = () => {
+        if (activeSave.current) return;
+        activeLoad.current?.abort();
+        activeLoad.current = null;
+        onClose();
     };
 
-    if (!isOpen) return null;
+    const retry = () => {
+        if (reviewState !== 'error' || activeLoad.current) return;
+        setReviewState('pending');
+        setAttempt(previous => previous + 1);
+    };
 
     const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        if (loading) return;
+        if (activeSave.current || reviewState !== 'ready' || userId === null) return;
         if (Object.values(ratings).some(r => r === 0)) {
             setError('Пожалуйста, оцените по всем критериям');
             return;
         }
 
+        const controller = new AbortController();
+        activeSave.current = controller;
+        const current = () => activeSave.current === controller && !controller.signal.aborted;
         setLoading(true);
         setError('');
 
         try {
             const res = await fetch(`/api/teachers/${teacherId}/reviews`, {
                 method: 'POST',
+                signal: controller.signal,
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     content,
@@ -109,25 +161,29 @@ export default function ReviewModal({ teacherId, teacherName, isOpen, onClose, o
                 })
             });
 
+            if (!current()) return;
             if (res.ok) {
                 onSuccess();
                 onClose();
             } else {
                 const data = await res.json();
-                setError(data.error || 'Ошибка при отправке');
+                if (current()) setError(data.error || 'Ошибка при отправке');
             }
-        } catch (err) {
-            setError('Ошибка сети');
+        } catch {
+            if (current()) setError('Ошибка сети');
         } finally {
-            setLoading(false);
+            if (current()) {
+                activeSave.current = null;
+                setLoading(false);
+            }
         }
     };
 
     return (
-        <DeskDialog labelledBy="ReviewModal-title" className="max-w-xl" onClose={loading ? () => {} : onClose}>
+        <DeskDialog labelledBy="ReviewModal-title" className="max-w-xl" onClose={close}>
             <div className="relative min-w-0 p-5 pt-9 sm:p-8">
                 <button
-                    onClick={onClose}
+                    onClick={close}
                     aria-label="Закрыть"
                     disabled={loading}
                     type="button"
@@ -140,7 +196,16 @@ export default function ReviewModal({ teacherId, teacherName, isOpen, onClose, o
                 <h2 id="ReviewModal-title" className="text-xl md:text-2xl font-bold mb-2">Оставить отзыв</h2>
                 <p className="text-muted-foreground text-sm md:text-base mb-6 md:mb-8">Преподаватель: <span className="text-foreground font-bold">{teacherName}</span></p>
 
-                <form onSubmit={handleSubmit} className="space-y-6 md:space-y-8">
+                {userId === null ? (
+                    <p role="alert" className="text-sm text-destructive">Чтобы оставить отзыв, войди в аккаунт.</p>
+                ) : reviewState === 'pending' ? (
+                    <p role="status" className="text-sm text-muted-foreground">Проверяем, оставлял ли ты отзыв…</p>
+                ) : reviewState === 'error' ? (
+                    <div className="space-y-3">
+                        <p role="alert" className="text-sm text-destructive">Не удалось проверить существующий отзыв. Попробуй ещё раз.</p>
+                        <button type="button" onClick={retry} className="min-h-11 rounded-lg border border-border px-4 font-medium hover:bg-secondary">Повторить проверку</button>
+                    </div>
+                ) : <form onSubmit={handleSubmit} aria-busy={loading} className="space-y-6 md:space-y-8">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-6">
                         <RatingField
                             name="lectures"
@@ -218,7 +283,7 @@ export default function ReviewModal({ teacherId, teacherName, isOpen, onClose, o
                     >
                         {loading ? 'Отправка...' : (isEditing ? 'Изменить отзыв' : 'Опубликовать')}
                     </button>
-                </form>
+                </form>}
             </div>
         </DeskDialog>
     );

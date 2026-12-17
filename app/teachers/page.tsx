@@ -37,6 +37,7 @@ export default function TeachersPage() {
     const [isCommentsModalOpen, setIsCommentsModalOpen] = useState(false);
     const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
     const reviewTrigger = useRef<HTMLButtonElement>(null);
+    const commentsTrigger = useRef<HTMLButtonElement>(null);
     const teachersHeading = useRef<HTMLHeadingElement>(null);
 
     const fetchTeachers = async () => {
@@ -82,9 +83,19 @@ export default function TeachersPage() {
         });
     };
 
-    const handleCommentsClick = (teacher: any) => {
+    const handleCommentsClick = (teacher: any, trigger: HTMLButtonElement) => {
+        commentsTrigger.current = trigger;
         setSelectedTeacher(teacher);
         setIsCommentsModalOpen(true);
+    };
+
+    const closeComments = () => {
+        setIsCommentsModalOpen(false);
+        requestAnimationFrame(() => {
+            const trigger = commentsTrigger.current;
+            if (trigger?.isConnected) trigger.focus();
+            else teachersHeading.current?.focus();
+        });
     };
 
     const filteredTeachers = teachers.filter((t: any) => {
@@ -184,7 +195,7 @@ export default function TeachersPage() {
 
                                         <div className="flex items-center gap-2">
                                             <button
-                                                onClick={() => handleCommentsClick(teacher)}
+                                                onClick={(event) => handleCommentsClick(teacher, event.currentTarget)}
                                                 aria-label={`Отзывы: ${teacher.name}, всего ${teacher.reviewsCount}`}
                                                 className="flex min-h-11 items-center gap-1.5 px-3 py-1.5 bg-secondary rounded-xl text-muted-foreground text-sm font-bold hover:bg-secondary/80 transition-colors "
                                             >
@@ -236,7 +247,7 @@ export default function TeachersPage() {
                         teacherId={selectedTeacher.id}
                         teacherName={selectedTeacher.name}
                         isOpen={isCommentsModalOpen}
-                        onClose={() => setIsCommentsModalOpen(false)}
+                        onClose={closeComments}
                     />
                 </>
             )}

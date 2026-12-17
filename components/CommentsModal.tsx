@@ -15,31 +15,36 @@ interface CommentsModalProps {
 }
 
 export default function CommentsModal({ teacherId, teacherName, isOpen, onClose }: CommentsModalProps) {
-    const [reviews, setReviews] = useState<any[]>([]);
-    const [loading, setLoading] = useState(true);
+    return isOpen ? <TeacherComments key={teacherId} teacherId={teacherId} teacherName={teacherName} onClose={onClose} /> : null;
+}
+
+type ReviewResponse = { status: 'pending' | 'done' | 'error'; revision: number; reviews: any[] };
+
+function TeacherComments({ teacherId, teacherName, onClose }: Omit<CommentsModalProps, 'isOpen'>) {
+    const [revision, retry] = useState(0);
+    const [result, setResult] = useState<ReviewResponse>({ status: 'pending', revision: 0, reviews: [] });
 
     useEffect(() => {
-        if (isOpen) {
-            fetchReviews();
-        }
-    }, [isOpen, teacherId]);
+        const controller = new AbortController();
+        const { signal } = controller;
 
-    const fetchReviews = async () => {
-        setLoading(true);
-        try {
-            const res = await fetch(`/api/teachers/${teacherId}/reviews`);
-            if (res.ok) {
-                const data = await res.json();
-                setReviews(data);
+        async function fetchReviews() {
+            try {
+                const response = await fetch(`/api/teachers/${teacherId}/reviews`, { signal });
+                if (!response.ok) throw new Error();
+                const data: unknown = await response.json();
+                if (!Array.isArray(data)) throw new Error();
+                if (!signal.aborted) setResult({ status: 'done', revision, reviews: data });
+            } catch {
+                if (!signal.aborted) setResult({ status: 'error', revision, reviews: [] });
             }
-        } catch (err) {
-            console.error(err);
-        } finally {
-            setLoading(false);
         }
-    };
+        const start = setTimeout(() => { void fetchReviews(); }, 0);
+        return () => { clearTimeout(start); controller.abort(); };
+    }, [teacherId, revision]);
 
-    if (!isOpen) return null;
+    const status = result.revision === revision ? result.status : 'pending';
+    const reviews = status === 'done' ? result.reviews : [];
 
     return (
         <DeskDialog labelledBy="CommentsModal-title" className="max-w-2xl" onClose={onClose}>
@@ -55,15 +60,20 @@ export default function CommentsModal({ teacherId, teacherName, isOpen, onClose 
 
                 <div className="mb-4 md:mb-6 pr-8">
                     <p className="mb-1 font-mono text-[10px] font-semibold tracking-widest text-primary">ПРЕПОДАВАТЕЛИ / ОТЗЫВЫ</p>
-                <h2 id="CommentsModal-title" className="text-xl md:text-2xl font-bold mb-1">Отзывы студентов</h2>
+                    <h2 id="CommentsModal-title" className="text-xl md:text-2xl font-bold mb-1">Отзывы студентов</h2>
                     <p className="text-sm md:text-base text-muted-foreground">Преподаватель: <span className="text-foreground font-bold">{teacherName}</span></p>
                 </div>
 
                 <div className="flex-grow overflow-y-auto pr-2 space-y-4 no-scrollbar">
-                    {loading ? (
+                    {status === 'pending' ? (
                         <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
                             <MessageSquare className="animate-pulse mb-4" size={48} />
-                            <p className="font-bold uppercase tracking-widest text-xs">Загружаем отзывы...</p>
+                            <p role="status" className="font-bold uppercase tracking-widest text-xs">Загружаем отзывы…</p>
+                        </div>
+                    ) : status === 'error' ? (
+                        <div className="space-y-3 rounded-xl border border-border p-6 text-center">
+                            <p role="alert">Не удалось загрузить отзывы.</p>
+                            <button type="button" className="min-h-11 rounded-lg border border-input px-4 font-semibold text-primary hover:border-primary" onClick={() => retry(value => value + 1)}>Повторить загрузку</button>
                         </div>
                     ) : reviews.length === 0 ? (
                         <div className="text-center py-20 bg-secondary/30 rounded-2xl border-2 border-dashed border-border">
