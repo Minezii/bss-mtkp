@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "prisma generate && next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "node --test tests/mathExpression.test.mjs tests/sessionToken.test.mjs"
   },
   "dependencies": {
     "@editorjs/code": "^2.9.4",

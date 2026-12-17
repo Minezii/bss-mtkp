@@ -33,8 +33,8 @@ export async function POST(request: Request) {
             success: true,
             user: { id: user.id, username: user.username }
         });
-    } catch (error) {
-        console.error('Registration error:', error);
+    } catch {
+        console.error('Student registration failed unexpectedly.');
         return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
     }
 }

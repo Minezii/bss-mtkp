@@ -5,6 +5,7 @@ import Link from 'next/link';
 import LegalLinks from '@/components/LegalLinks';
 import { submitAction } from '@/app/actions/submit';
 import FlowHeading from '@/components/FlowHeading';
+import { getSubmissionFileExtension, MAX_SUBMISSION_FILE_SIZE, submissionFileAccept } from '@/lib/submissionFile';
 
 const types = {
     material: { label: 'Конспект', title: 'Название конспекта', example: 'Лекция по ТОЭ №3', detail: 'Укажи предмет и тему. При желании прикрепи файл.', icon: BookOpen },
@@ -12,7 +13,6 @@ const types = {
     tool: { label: 'Инструмент', title: 'Название сервиса', example: 'Графический калькулятор', detail: 'Расскажи, какую учебную задачу помогает решить этот инструмент.', icon: Wrench },
 } as const;
 type SubmissionType = keyof typeof types;
-const fileLimit = 20 * 1024 * 1024;
 type Draft = { title: string; desc: string; group: string; link: string; file: File | null; fileError: string };
 const emptyDraft: Draft = { title: '', desc: '', group: '', link: '', file: null, fileError: '' };
 type Drafts = Partial<Record<SubmissionType, Draft>>;
@@ -41,7 +41,8 @@ export default function SubmitPage() {
         if (!chosen) return;
         // The File lives only in this page; native file inputs cannot be repopulated after a switch.
         input.value = '';
-        if (chosen.size > fileLimit) updateDraft({ file: null, fileError: 'Файл слишком большой. Максимум 20 МБ.' });
+        if (chosen.size > MAX_SUBMISSION_FILE_SIZE) updateDraft({ file: null, fileError: 'Файл слишком большой. Максимум 20 МБ.' });
+        else if (!getSubmissionFileExtension(chosen.name)) updateDraft({ file: null, fileError: 'Неподдерживаемый формат. Выбери другой файл, например PDF, DOCX или PNG.' });
         else updateDraft({ file: chosen, fileError: '' });
     }
     useEffect(() => {
@@ -60,7 +61,7 @@ export default function SubmitPage() {
         e.preventDefault();
         if (isSubmitting) return;
         setError('');
-        if (draft.fileError || (draft.file && draft.file.size > fileLimit)) {
+        if (draft.fileError || (draft.file && draft.file.size > MAX_SUBMISSION_FILE_SIZE)) {
             fileInput.current?.focus();
             return;
         }
@@ -119,7 +120,7 @@ export default function SubmitPage() {
                         {type !== 'tool' && (
                             <div className="space-y-2">
                                 <label className="flex items-center gap-2 text-sm font-semibold" htmlFor="file"><Paperclip size={16} className="text-primary" /> Файл (необязательно)</label>
-                                <input ref={fileInput} id="file" name="file" type="file" aria-describedby={draft.fileError ? 'file-help file-error' : 'file-help file-selection'} aria-invalid={Boolean(draft.fileError)} className={field + ' file:mr-2 file:rounded-md file:border-0 file:bg-secondary file:px-2 file:py-1 file:text-foreground'} onChange={chooseFile} accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.gif,.webp,.txt,.rtf,.odt,.zip,.rar,.7z,.ppt,.pptx,.xls,.xlsx,.csv" />
+                                <input ref={fileInput} id="file" name="file" type="file" aria-describedby={draft.fileError ? 'file-help file-error' : 'file-help file-selection'} aria-invalid={Boolean(draft.fileError)} className={field + ' file:mr-2 file:rounded-md file:border-0 file:bg-secondary file:px-2 file:py-1 file:text-foreground'} onChange={chooseFile} accept={submissionFileAccept} />
                                 <p id="file-help" className="text-sm text-muted-foreground">До 20 МБ. Например, PDF, DOCX, PNG.</p>
                                 <p id="file-selection" role="status" className={draft.file ? 'break-all text-sm' : 'sr-only'}>{draft.file ? `Выбран файл: ${draft.file.name}` : 'Файл не прикреплён'}</p>
                                 {draft.fileError && <p id="file-error" role="alert" className="text-sm font-semibold text-destructive">{draft.fileError}</p>}

@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import SiteAnalytics from "@/components/SiteAnalytics";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -38,7 +37,6 @@ export default function RootLayout({
             {children}
           </main>
           <Footer />
-          <SiteAnalytics />
         </ThemeProvider>
       </body>
     </html>

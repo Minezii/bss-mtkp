@@ -4,46 +4,7 @@ import prisma from '@/lib/prisma';
 import { put } from '@vercel/blob';
 import { nanoid } from 'nanoid';
 
-const MAX_FILE_SIZE = 20 * 1024 * 1024;
-
-const ALLOWED_EXTENSIONS: Record<string, string[]> = {
-    pdf: ['pdf'],
-    doc: ['doc', 'docx'],
-    image: ['png', 'jpg', 'jpeg', 'gif', 'webp'],
-    text: ['txt', 'rtf', 'odt'],
-    archive: ['zip', 'rar', '7z'],
-    presentation: ['ppt', 'pptx'],
-    spreadsheet: ['xls', 'xlsx', 'csv'],
-};
-
-function getAllAllowedMimeTypes(): string[] {
-    const map: Record<string, string> = {
-        pdf: 'application/pdf',
-        doc: 'application/msword',
-        docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        png: 'image/png',
-        jpg: 'image/jpeg',
-        jpeg: 'image/jpeg',
-        gif: 'image/gif',
-        webp: 'image/webp',
-        txt: 'text/plain',
-        rtf: 'text/rtf',
-        odt: 'application/vnd.oasis.opendocument.text',
-        zip: 'application/zip',
-        rar: 'application/vnd.rar',
-        '7z': 'application/x-7z-compressed',
-        ppt: 'application/vnd.ms-powerpoint',
-        pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-        xls: 'application/vnd.ms-excel',
-        xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        csv: 'text/csv',
-    };
-    return Object.values(map);
-}
-
-function getAllAllowedExtensions(): string[] {
-    return Object.values(ALLOWED_EXTENSIONS).flat();
-}
+import { getSubmissionFileExtension, MAX_SUBMISSION_FILE_SIZE } from '@/lib/submissionFile';
 
 export async function submitAction(formData: FormData) {
     try {
@@ -65,14 +26,13 @@ export async function submitAction(formData: FormData) {
         if (link && type === 'tool') {
             fileUrl = link;
         } else if (file && file.size > 0 && file.name && file.name !== 'undefined') {
-            if (file.size > MAX_FILE_SIZE) {
+            if (file.size > MAX_SUBMISSION_FILE_SIZE) {
                 return { error: 'Файл слишком большой. Максимум 20 МБ.' };
             }
 
-            const ext = file.name.split('.').pop()?.toLowerCase() || '';
-            const allowedExts = getAllAllowedExtensions();
-            if (!allowedExts.includes(ext)) {
-                return { error: `Неподдерживаемый формат файла (.${ext}). Допустимы: ${allowedExts.slice(0, 8).join(', ')}...` };
+            const ext = getSubmissionFileExtension(file.name);
+            if (!ext) {
+                return { error: 'Неподдерживаемый формат файла.' };
             }
 
             const randomId = nanoid(8);

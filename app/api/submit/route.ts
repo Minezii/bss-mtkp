@@ -2,15 +2,9 @@ import { NextResponse } from 'next/server';
 import { put } from '@vercel/blob';
 import { nanoid } from 'nanoid';
 
+import { getSubmissionFileExtension, MAX_SUBMISSION_FILE_SIZE } from '@/lib/submissionFile';
+
 export const dynamic = 'force-dynamic';
-
-const MAX_FILE_SIZE = 20 * 1024 * 1024;
-
-const ALLOWED_EXTENSIONS: string[] = [
-    'pdf', 'doc', 'docx', 'png', 'jpg', 'jpeg', 'gif', 'webp',
-    'txt', 'rtf', 'odt', 'zip', 'rar', '7z', 'ppt', 'pptx',
-    'xls', 'xlsx', 'csv',
-];
 
 export async function POST(request: Request) {
     const prisma = (await import('@/lib/prisma')).default;
@@ -33,13 +27,13 @@ export async function POST(request: Request) {
         let fileUrl: string | null = null;
 
         if (file && file.size > 0 && file.name && file.name !== 'undefined') {
-            if (file.size > MAX_FILE_SIZE) {
+            if (file.size > MAX_SUBMISSION_FILE_SIZE) {
                 return NextResponse.json({ error: 'File too large. Max 20 MB.' }, { status: 400 });
             }
 
-            const ext = file.name.split('.').pop()?.toLowerCase() || '';
-            if (!ALLOWED_EXTENSIONS.includes(ext)) {
-                return NextResponse.json({ error: `Unsupported file type (.${ext})` }, { status: 400 });
+            const ext = getSubmissionFileExtension(file.name);
+            if (!ext) {
+                return NextResponse.json({ error: 'Unsupported file type' }, { status: 400 });
             }
 
             const filename = `submission-${Date.now()}-${nanoid(8)}.${ext}`;

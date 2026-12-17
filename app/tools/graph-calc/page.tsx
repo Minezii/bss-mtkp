@@ -174,6 +174,14 @@ export default function GraphCalcPage() {
         if (e.deltaY !== 0) zoomBy(e.deltaY > 0 ? 1.1 : 1 / 1.1);
     };
 
+    function panBy(xFraction: number, yFraction: number) {
+        setViewport(current => {
+            const dx = (current.xMax - current.xMin) * xFraction;
+            const dy = (current.yMax - current.yMin) * yFraction;
+            return { xMin: current.xMin + dx, xMax: current.xMax + dx, yMin: current.yMin + dy, yMax: current.yMax + dy };
+        });
+    }
+
     const handleMouseDown = (e: React.MouseEvent) => {
         setIsDragging(true);
         setLastPos({ x: e.clientX, y: e.clientY });
@@ -184,15 +192,8 @@ export default function GraphCalcPage() {
         const dx = e.clientX - lastPos.x;
         const dy = e.clientY - lastPos.y;
 
-        const unitsPerPixelX = (viewport.xMax - viewport.xMin) / (canvasRef.current?.width || 1);
-        const unitsPerPixelY = (viewport.yMax - viewport.yMin) / (canvasRef.current?.height || 1);
-
-        setViewport({
-            xMin: viewport.xMin - dx * unitsPerPixelX,
-            xMax: viewport.xMax - dx * unitsPerPixelX,
-            yMin: viewport.yMin + dy * unitsPerPixelY,
-            yMax: viewport.yMax + dy * unitsPerPixelY
-        });
+        const bounds = canvasRef.current?.getBoundingClientRect();
+        panBy(-dx / (bounds?.width || 1), dy / (bounds?.height || 1));
         setLastPos({ x: e.clientX, y: e.clientY });
     };
 
@@ -262,9 +263,10 @@ export default function GraphCalcPage() {
                                             {plot.visible ? <Eye size={16} /> : <EyeOff size={16} />}
                                         </button>
                                         <button
-                                            aria-label="Удалить функцию"
+                                            aria-label={plots.length === 1 ? 'Нельзя удалить последнюю функцию' : 'Удалить функцию'}
+                                            disabled={plots.length === 1}
                                             onClick={() => removePlot(plot.id)}
-                                            className="p-1.5 hover:bg-red-500/10 hover:text-red-500 rounded-lg text-muted-foreground"
+                                            className="p-1.5 enabled:hover:bg-red-500/10 enabled:hover:text-red-500 rounded-lg text-muted-foreground disabled:opacity-40"
                                         >
                                             <Trash2 size={16} />
                                         </button>
@@ -294,7 +296,7 @@ export default function GraphCalcPage() {
 
                     </div>
                     {/* Viewport Info Overlay */}
-                    <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card px-3 py-2">
+                    <div role="status" aria-atomic="true" className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card px-3 py-2">
                         <div className="flex items-center gap-2 border-r border-border pr-3">
                             <span className="text-[10px] font-semibold text-muted-foreground uppercase">X</span>
                             <span className="font-bold tabular-nums text-sm">[{viewport.xMin.toFixed(1)}, {viewport.xMax.toFixed(1)}]</span>
@@ -305,8 +307,20 @@ export default function GraphCalcPage() {
                         </div>
                     </div>
 
+                    <p className="text-sm text-muted-foreground">Перемещай область просмотра кнопками или перетаскивай график мышью.</p>
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-sm text-muted-foreground">Перетащи график мышью. Масштаб можно изменить кнопками.</p>
+                        <div role="group" aria-label="Перемещение области просмотра" className="flex flex-wrap gap-2">
+                            {([
+                                ['←', 'Влево', -0.2, 0],
+                                ['→', 'Вправо', 0.2, 0],
+                                ['↑', 'Вверх', 0, 0.2],
+                                ['↓', 'Вниз', 0, -0.2],
+                            ] as const).map(([arrow, label, dx, dy]) => (
+                                <button key={label} type="button" className="inline-flex min-h-11 min-w-11 items-center gap-1 rounded-lg border border-input px-2 text-sm hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" onClick={() => panBy(dx, dy)}>
+                                    <span aria-hidden="true">{arrow}</span> {label}
+                                </button>
+                            ))}
+                        </div>
                         <div role="group" aria-label="Масштаб графика" className="flex flex-wrap gap-2">
                             <button type="button" className="min-h-11 min-w-11 rounded-lg border border-input text-lg hover:border-primary" aria-label="Приблизить график" onClick={() => zoomBy(0.8)}>+</button>
                             <button type="button" className="min-h-11 min-w-11 rounded-lg border border-input text-lg hover:border-primary" aria-label="Отдалить график" onClick={() => zoomBy(1.25)}>−</button>
