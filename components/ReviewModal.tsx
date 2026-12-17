@@ -3,8 +3,9 @@
 import DeskDialog from './DeskDialog';
 import LegalLinks from './LegalLinks';
 
-import { useState, useEffect, useLayoutEffect, useRef, type FormEvent, type ReactElement } from 'react';
-import { Star, X, ThumbsUp, ThumbsDown } from 'lucide-react';
+import { useState, useEffect, useLayoutEffect, useRef, type FormEvent, type ReactElement, type Ref } from 'react';
+import { ChevronDown, Star, X } from 'lucide-react';
+import { criteriaFromOverall, overallFromCriteria, reviewScoreChoices, type ReviewCriteria } from '@/lib/reviewRatingDraft';
 
 interface ReviewModalProps {
     teacherId: number;
@@ -12,23 +13,52 @@ interface ReviewModalProps {
     isOpen: boolean;
     onClose: () => void;
     onSuccess: () => void;
-    user: any;
+    user: { id?: number } | null;
 }
 
-function RatingField({ name, label, value, onChange }: { name: string; label: string; value: number; onChange: (value: number) => void }) {
+const criteriaFields = [
+    ['lectures', 'Строгость на парах'],
+    ['exams', 'Строгость на сессии'],
+    ['clarity', 'Понятность'],
+    ['fairness', 'Справедливость'],
+] as const;
+const formatScore = new Intl.NumberFormat('ru-RU');
+
+function RatingField({ name, label, value, onChange, prominent, disabled, hintId, firstInput }: {
+    name: string;
+    label: string;
+    value: number | null;
+    onChange: (value: number) => void;
+    prominent?: boolean;
+    disabled: boolean;
+    hintId?: string;
+    firstInput?: Ref<HTMLInputElement>;
+}) {
     return (
-        <fieldset className="min-w-0">
-            <legend className="mb-1 text-sm font-bold">{label}</legend>
+        <fieldset className="min-w-0" disabled={disabled} aria-describedby={hintId}>
+            <legend className={prominent ? 'mb-2 font-semibold' : 'mb-1 text-sm font-semibold'}>{label}</legend>
             <div className="flex flex-wrap gap-1">
-                {[1, 2, 3, 4, 5].map(score => (
-                    <label key={score} className="cursor-pointer">
-                        <input type="radio" name={name} value={score} checked={value === score} onChange={() => onChange(score)} className="peer sr-only" aria-label={`${score} из 5`} />
-                        <span className="grid size-10 place-items-center rounded-lg border border-border peer-checked:border-primary peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-primary sm:size-9">
-                            <Star size={18} aria-hidden="true" className={score <= value ? 'fill-primary text-primary' : 'text-muted-foreground'} />
+                {reviewScoreChoices.map(score => (
+                    <label key={score} className={disabled ? undefined : 'cursor-pointer'}>
+                        <input
+                            type="radio"
+                            name={name}
+                            ref={score === 1 ? firstInput : undefined}
+                            value={score}
+                            checked={value === score}
+                            onChange={() => onChange(score)}
+                            className="peer sr-only"
+                            aria-label={`${score} из 5`}
+                        />
+                        <span className="grid size-11 place-items-center rounded-lg border border-input peer-checked:border-primary peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary">
+                            <Star size={prominent ? 21 : 18} aria-hidden="true" className={value !== null && score <= value ? 'fill-primary text-primary' : 'text-muted-foreground'} />
                         </span>
                     </label>
                 ))}
             </div>
+            {value !== null && !reviewScoreChoices.some(score => score === value) && (
+                <p className="mt-1 text-xs text-muted-foreground">Сохранено: {formatScore.format(value)} из 5</p>
+            )}
         </fieldset>
     );
 }
@@ -36,6 +66,7 @@ function RatingField({ name, label, value, onChange }: { name: string; label: st
 type ActiveReviewProps = Omit<ReviewModalProps, 'isOpen' | 'user'> & { userId: number | null };
 type ExistingReview = {
     userId: number;
+    rating?: number;
     lecturesRating: number;
     examsRating: number;
     clarityRating: number;
@@ -52,12 +83,8 @@ export default function ReviewModal({ isOpen, user, ...props }: ReviewModalProps
 }
 
 function ReviewEditor({ teacherId, teacherName, onClose, onSuccess, userId }: ActiveReviewProps): ReactElement {
-    const [ratings, setRatings] = useState({
-        lectures: 0,
-        exams: 0,
-        clarity: 0,
-        fairness: 0
-    });
+    const [scores, setScores] = useState<{ criteria: ReviewCriteria; overall: number } | null>(null);
+    const firstRating = useRef<HTMLInputElement>(null);
     const [content, setContent] = useState('');
     const [isRecommended, setIsRecommended] = useState(true);
     const [loading, setLoading] = useState(false);
@@ -92,11 +119,16 @@ function ReviewEditor({ teacherId, teacherName, onClose, onSuccess, userId }: Ac
                 if (!Array.isArray(reviews)) throw new Error();
                 const myReview = reviews.find((row: ExistingReview | null) => row?.userId === userId);
                 if (myReview) {
-                    setRatings({
+                    const criteria = {
                         lectures: myReview.lecturesRating,
                         exams: myReview.examsRating,
                         clarity: myReview.clarityRating,
                         fairness: myReview.fairnessRating,
+                    };
+                    // Loading an existing review must not translate its saved fields from the total.
+                    setScores({
+                        criteria,
+                        overall: typeof myReview.rating === 'number' ? myReview.rating : overallFromCriteria(criteria),
                     });
                     setContent(myReview.content || '');
                     setIsRecommended(myReview.isRecommended);
@@ -135,10 +167,12 @@ function ReviewEditor({ teacherId, teacherName, onClose, onSuccess, userId }: Ac
     const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         if (activeSave.current || reviewState !== 'ready' || userId === null) return;
-        if (Object.values(ratings).some(r => r === 0)) {
-            setError('Пожалуйста, оцените по всем критериям');
+        if (!scores) {
+            setError('Выбери общую оценку.');
+            firstRating.current?.focus();
             return;
         }
+        const { criteria } = scores;
 
         const controller = new AbortController();
         activeSave.current = controller;
@@ -153,10 +187,10 @@ function ReviewEditor({ teacherId, teacherName, onClose, onSuccess, userId }: Ac
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     content,
-                    lecturesRating: ratings.lectures,
-                    examsRating: ratings.exams,
-                    clarityRating: ratings.clarity,
-                    fairnessRating: ratings.fairness,
+                    lecturesRating: criteria.lectures,
+                    examsRating: criteria.exams,
+                    clarityRating: criteria.clarity,
+                    fairnessRating: criteria.fairness,
                     isRecommended
                 })
             });
@@ -187,14 +221,18 @@ function ReviewEditor({ teacherId, teacherName, onClose, onSuccess, userId }: Ac
                     aria-label="Закрыть"
                     disabled={loading}
                     type="button"
-                    className="absolute top-4 right-4 min-h-11 min-w-11 hover:bg-secondary rounded-full transition-colors"
+                    className="absolute top-4 right-4 grid size-11 place-items-center rounded-lg border border-border hover:bg-secondary disabled:opacity-50"
                 >
-                    <X size={20} />
+                    <X size={20} aria-hidden />
                 </button>
 
-                <p className="mb-1 font-mono text-[10px] font-semibold tracking-widest text-primary">ПРЕПОДАВАТЕЛИ / ОЦЕНКА</p>
-                <h2 id="ReviewModal-title" className="text-xl md:text-2xl font-bold mb-2">Оставить отзыв</h2>
-                <p className="text-muted-foreground text-sm md:text-base mb-6 md:mb-8">Преподаватель: <span className="text-foreground font-bold">{teacherName}</span></p>
+                <div className="mb-5 pr-12 [overflow-wrap:anywhere]">
+                    <p className="desk-eyebrow">Преподаватели</p>
+                    <h2 id="ReviewModal-title" className="mt-1 font-serif text-2xl leading-tight font-bold sm:text-3xl">
+                        {isEditing ? 'Изменить отзыв' : 'Оставить отзыв'}
+                    </h2>
+                    <p className="mt-2 text-sm text-muted-foreground">{teacherName}</p>
+                </div>
 
                 {userId === null ? (
                     <p role="alert" className="text-sm text-destructive">Чтобы оставить отзыв, войди в аккаунт.</p>
@@ -205,83 +243,106 @@ function ReviewEditor({ teacherId, teacherName, onClose, onSuccess, userId }: Ac
                         <p role="alert" className="text-sm text-destructive">Не удалось проверить существующий отзыв. Попробуй ещё раз.</p>
                         <button type="button" onClick={retry} className="min-h-11 rounded-lg border border-border px-4 font-medium hover:bg-secondary">Повторить проверку</button>
                     </div>
-                ) : <form onSubmit={handleSubmit} aria-busy={loading} className="space-y-6 md:space-y-8">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-6">
+                ) : <form onSubmit={handleSubmit} aria-busy={loading} className="space-y-4 sm:space-y-5">
+                    <div className="space-y-2">
                         <RatingField
-                            name="lectures"
-                            label="Строгость на парах"
-                            value={ratings.lectures}
-                            onChange={(v) => setRatings(previous => ({ ...previous, lectures: v }))}
+                            name="overall"
+                            label="Общая оценка"
+                            value={scores?.overall ?? null}
+                            prominent
+                            disabled={loading}
+                            hintId="review-overall-hint"
+                            firstInput={firstRating}
+                            onChange={overall => {
+                                // Only an explicit overall change replaces the four criteria.
+                                setScores({ criteria: criteriaFromOverall(overall), overall });
+                                setError('');
+                            }}
                         />
-                        <RatingField
-                            name="exams"
-                            label="Строгость на сессии"
-                            value={ratings.exams}
-                            onChange={(v) => setRatings(previous => ({ ...previous, exams: v }))}
-                        />
-                        <RatingField
-                            name="clarity"
-                            label="Понятность"
-                            value={ratings.clarity}
-                            onChange={(v) => setRatings(previous => ({ ...previous, clarity: v }))}
-                        />
-                        <RatingField
-                            name="fairness"
-                            label="Справедливость"
-                            value={ratings.fairness}
-                            onChange={(v) => setRatings(previous => ({ ...previous, fairness: v }))}
-                        />
+                        <p id="review-overall-hint" className="text-xs leading-relaxed text-muted-foreground">
+                            {isEditing
+                                ? 'Если выбрать другую общую оценку, оценки по всем критериям изменятся.'
+                                : 'Общая оценка заполняет оценки по критериям. Их можно изменить в деталях.'}
+                        </p>
                     </div>
 
-                    <div className="space-y-3">
-                        <p id="review-recommendation" className="text-sm font-bold">Вы рекомендуете этого преподавателя?</p>
-                        <div className="flex gap-4" role="group" aria-labelledby="review-recommendation">
-                            <button
-                                type="button"
-                                onClick={() => setIsRecommended(true)}
-                                aria-pressed={isRecommended}
-                                className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-2xl font-bold transition-all border-2 ${isRecommended
-                                    ? 'bg-green-500/10 border-green-500 text-green-500'
-                                    : 'bg-secondary border-transparent text-muted-foreground'
-                                    }`}
-                            >
-                                <ThumbsUp size={20} /> Да
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setIsRecommended(false)}
-                                aria-pressed={!isRecommended}
-                                className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-2xl font-bold transition-all border-2 ${!isRecommended
-                                    ? 'bg-red-500/10 border-red-500 text-red-500'
-                                    : 'bg-secondary border-transparent text-muted-foreground'
-                                    }`}
-                            >
-                                <ThumbsDown size={20} /> Нет
-                            </button>
-                        </div>
-                    </div>
-
-                    <div className="space-y-3">
-                        <label htmlFor="review-comment" className="text-sm font-bold">Ваш комментарий (по желанию)</label>
+                    <div className="grid gap-1.5">
+                        <label htmlFor="review-comment" className="text-sm font-semibold">Комментарий <span className="font-normal text-muted-foreground">(по желанию)</span></label>
                         <textarea
                             id="review-comment"
                             value={content}
-                            onChange={(e) => setContent(e.target.value)}
-                            className="w-full bg-secondary border-none rounded-2xl p-4 min-h-[120px] focus:ring-2 focus:ring-primary outline-none transition-all resize-none"
-                            placeholder="Напишите, что вы думаете об этом преподавателе..."
+                            disabled={loading}
+                            onChange={event => setContent(event.target.value)}
+                            className="min-h-20 w-full min-w-0 resize-y rounded-lg border border-input bg-background px-3 py-2"
+                            placeholder="Что стоит знать о преподавателе?"
                         />
                     </div>
 
-                    <div className="text-sm text-muted-foreground"><p>Отзыв и имя автора могут быть видны другим посетителям. Не указывай чужие личные данные.</p><LegalLinks newTab /></div>
-                    {error && (
-                        <p role="alert" className="text-destructive text-sm font-bold text-center">{error}</p>
-                    )}
+                    <details className="group border-y border-border">
+                        <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 text-sm font-semibold text-primary [&::-webkit-details-marker]:hidden">
+                            <span className="inline-flex items-center gap-2">
+                                <ChevronDown size={17} aria-hidden className="shrink-0 group-open:rotate-180" />
+                                Детали
+                            </span>
+                            <span className="text-xs font-normal text-muted-foreground">
+                                Рекомендация: {isRecommended ? 'да' : 'нет'}
+                            </span>
+                        </summary>
+                        <div className="space-y-4 pb-4">
+                            <p className="text-xs leading-relaxed text-muted-foreground">
+                                {scores ? 'Общая оценка пересчитывается по критериям. Для строгости меньший балл означает меньшую строгость.' : 'Сначала выбери общую оценку. Затем можно изменить оценки по отдельным критериям.'}
+                            </p>
+                            {scores && (
+                                <div className="grid gap-3 sm:grid-cols-2 sm:gap-y-4">
+                                    {criteriaFields.map(([name, label]) => (
+                                        <RatingField
+                                            key={name}
+                                            name={name}
+                                            label={label}
+                                            value={scores.criteria[name]}
+                                            disabled={loading}
+                                            onChange={value => {
+                                                setScores(previous => {
+                                                    if (!previous) return previous;
+                                                    const criteria = { ...previous.criteria, [name]: value };
+                                                    return { criteria, overall: overallFromCriteria(criteria) };
+                                                });
+                                            }}
+                                        />
+                                    ))}
+                                </div>
+                            )}
+                            <fieldset className="min-w-0" disabled={loading}>
+                                <legend className="mb-1 text-sm font-semibold">Рекомендуешь преподавателя?</legend>
+                                <div className="flex flex-wrap gap-x-5 gap-y-1">
+                                    {[true, false].map(value => (
+                                        <label key={String(value)} className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+                                            <input
+                                                type="radio"
+                                                name="recommendation"
+                                                checked={isRecommended === value}
+                                                onChange={() => setIsRecommended(value)}
+                                                className="size-4 accent-primary"
+                                            />
+                                            {value ? 'Да' : 'Нет'}
+                                        </label>
+                                    ))}
+                                </div>
+                            </fieldset>
+                        </div>
+                    </details>
 
+                    <div className="text-xs leading-relaxed text-muted-foreground">
+                        <p>Отзыв и имя автора могут быть видны другим посетителям. Не указывай чужие личные данные.</p>
+                        <LegalLinks newTab />
+                    </div>
+                    {error && <p role="alert" className="text-sm font-semibold text-destructive">{error}</p>}
                     <button
+                        type="submit"
                         disabled={loading}
-                        className="w-full bg-primary text-primary-foreground font-bold py-4 rounded-2xl hover:opacity-90 transition-opacity active:scale-95 disabled:opacity-50  "
+                        className="min-h-11 w-full rounded-lg bg-primary px-4 font-semibold text-primary-foreground hover:brightness-95 disabled:opacity-50"
                     >
-                        {loading ? 'Отправка...' : (isEditing ? 'Изменить отзыв' : 'Опубликовать')}
+                        {loading ? 'Отправляем…' : (isEditing ? 'Сохранить изменения' : 'Опубликовать')}
                     </button>
                 </form>}
             </div>

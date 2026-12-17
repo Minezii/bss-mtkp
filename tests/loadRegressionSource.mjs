@@ -32,3 +32,7 @@ export async function irmisSummaryRoute() {
             .replace(/from ['"]@\/lib\/irmis['"]/, `from ${JSON.stringify(irmis)}`)
             .replace(/from ['"]next\/server['"]/, `from ${JSON.stringify(import.meta.resolve('next/server.js'))}`)));
 }
+
+export async function reviewRatingDraft() {
+    return import(await moduleUrl(new URL('../lib/reviewRatingDraft.ts', import.meta.url)));
+}

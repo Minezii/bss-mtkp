@@ -6,6 +6,8 @@ import { useState, useEffect, useRef } from 'react';
 import { LogOut, Check, X, Clock, FileText, UserPlus, Wrench, RefreshCcw, Edit3, Save, Eye, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { resolveStoredLink } from '@/lib/materialLink';
+import type { ToolRecord } from '@/lib/adminTool';
+import AddTool from './AddTool';
 
 const actionButton = 'inline-flex size-11 shrink-0 items-center justify-center rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 aria-disabled:cursor-wait aria-disabled:opacity-50';
 
@@ -21,10 +23,12 @@ export default function AdminDashboard() {
     const [subjects, setSubjects] = useState<any[]>([]);
     const [showSubjectsModal, setShowSubjectsModal] = useState(false);
     const [newSubject, setNewSubject] = useState('');
-    const [stats, setStats] = useState({ materials: 0, teachers: 0, tools: 0 });
+    const [stats, setStats] = useState({ materials: 0, teachers: 0 });
     const [activeTab, setActiveTab] = useState<'submissions' | 'materials' | 'tools' | 'teachers'>('submissions');
     const [materials, setMaterials] = useState<any[]>([]);
-    const [tools, setTools] = useState<any[]>([]);
+    const [tools, setTools] = useState<ToolRecord[]>([]);
+    const toolsReadVersion = useRef(0);
+    const [toolNotice, setToolNotice] = useState('');
     const [teachers, setTeachers] = useState<any[]>([]);
 
     const [editingTeacher, setEditingTeacher] = useState<any>(null);
@@ -74,16 +78,24 @@ export default function AdminDashboard() {
     };
 
     const fetchTools = async () => {
+        const started = ++toolsReadVersion.current;
         try {
             const res = await fetch('/api/admin/tools');
             if (res.ok) {
                 const data = await res.json();
-                setTools(data);
-                setStats(s => ({ ...s, tools: data.length }));
+                if (started === toolsReadVersion.current) setTools(data);
             }
         } catch (err) {
             console.error(err);
         }
+    };
+
+    const handleToolCreated = (tool: ToolRecord) => {
+        toolsReadVersion.current++;
+        setTools(previous => [tool, ...previous.filter(existing => existing.id !== tool.id)]);
+        setActiveTab('tools');
+        setToolNotice(`Инструмент «${tool.name}» опубликован.`);
+        void fetchTools();
     };
 
     const fetchTeachers = async () => {
@@ -389,6 +401,7 @@ export default function AdminDashboard() {
                         <UserPlus size={16} />
                         Преподаватель
                     </button>
+                    <AddTool onCreated={handleToolCreated} />
                     <button
                         onClick={() => setShowSubjectsModal(true)}
                         className="flex items-center gap-2 bg-secondary text-secondary-foreground hover:bg-muted px-4 py-2 rounded-xl text-sm font-bold transition-all"
@@ -415,6 +428,7 @@ export default function AdminDashboard() {
             </header>
 
             <section className="space-y-6">
+                <p role="status" aria-atomic="true" className={toolNotice ? 'break-words rounded-lg border border-border bg-card p-3 text-sm' : 'sr-only'}>{toolNotice}</p>
                 <div className="flex flex-col md:flex-row gap-4 justify-between items-start md:items-center">
                     <div role="group" aria-label="Разделы панели" className="grid w-full grid-cols-2 gap-1 rounded-xl border border-border bg-card p-1 sm:flex sm:w-auto">
                         <button
@@ -658,7 +672,7 @@ export default function AdminDashboard() {
                 {[
                     { label: 'Всего конспектов', value: stats.materials, icon: FileText },
                     { label: 'Всего преподов', value: stats.teachers, icon: UserPlus },
-                    { label: 'Всего решалок', value: stats.tools, icon: Wrench },
+                    { label: 'Всего решалок', value: tools.length, icon: Wrench },
                 ].map(stat => (
                     <div key={stat.label} className="bg-secondary/30 border border-border/50 rounded-2xl p-6 space-y-2">
                         <div className="flex justify-between items-center text-muted-foreground">

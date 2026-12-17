@@ -12,7 +12,7 @@ export async function POST(request: Request) {
     try {
         const user = await getCurrentUser();
         const formData = await request.formData();
-        const type = formData.get('type') as string;
+        const type = formData.get('type');
         const title = formData.get('title') as string;
         const author = formData.get('name') as string;
         const content = formData.get('desc') as string;
@@ -20,7 +20,11 @@ export async function POST(request: Request) {
 
         const file = formData.get('file') as File | null;
 
-        if (!type || !title || !content) {
+        if (type !== 'material') {
+            return NextResponse.json({ error: 'Через эту форму можно предложить только конспект.' }, { status: 400 });
+        }
+
+        if (!title || !content) {
             return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
         }
 

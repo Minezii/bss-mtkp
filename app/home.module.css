@@ -52,7 +52,7 @@
 }
 
 .subjects sup { color: #ffda91; font: 500 .75rem var(--font-mono); }
-.subjects button:is(:hover, [aria-pressed="true"]) { color: #ffda91; }
+.subjects button:is(:focus-visible, [aria-pressed="true"]) { color: #ffda91; }
 .subjects button[aria-pressed="true"] span { text-decoration: 2px underline; }
 .subjects button:focus-visible { outline-color: #a1bbff; }
 
@@ -154,7 +154,6 @@
 }
 
 .courses label + label { border-left: 1px solid var(--input); }
-.courses input:hover + span { background: var(--accent); }
 .courses input:checked + span { background: var(--primary); color: var(--primary-foreground); }
 .courses input:focus-visible + span { outline: 2px solid currentColor; outline-offset: -5px; }
 
@@ -174,7 +173,6 @@
   appearance: none;
 }
 
-.filters select:hover { border-color: var(--primary); }
 .filters svg { position: absolute; right: 10px; bottom: 14px; pointer-events: none; }
 
 .links {
@@ -194,7 +192,7 @@
 }
 
 .links svg:last-child { margin-left: auto; }
-.links a:hover { color: var(--primary); }
+.links a:focus-visible { color: var(--primary); }
 
 .resultHeading h2 { font-size: 2rem; line-height: 1; letter-spacing: -.025em; }
 .contribute {
@@ -207,9 +205,8 @@
   font-weight: 650;
 }
 
-.contribute:hover { filter: brightness(.9); }
 .action { cursor: pointer; font-size: .875rem; font-weight: 600; color: var(--primary); }
-.action:hover { text-decoration: underline; }
+.action:focus-visible { text-decoration: underline; }
 .notice {
   display: flex;
   align-items: center;
@@ -266,7 +263,81 @@
 .record strong { display: block; font-size: 1.125rem; font-weight: 650; letter-spacing: -.015em; line-height: 1.32; }
 .meta { display: block; margin-top: 4px; font-size: .8125rem; color: var(--muted-foreground); }
 .record time { font-size: .8125rem; font-variant-numeric: tabular-nums; color: var(--muted-foreground); }
-.record:is(:hover, :focus-visible) { background: var(--muted); color: var(--primary); }
+.record:focus-visible { background: var(--muted); color: var(--primary); }
+.record:focus-visible strong {
+  text-decoration-line: underline;
+  text-underline-offset: .22em;
+  text-decoration-thickness: 1px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .subjects button:hover { color: #ffda91; }
+  .courses input:not(:checked):hover + span { background: var(--accent); }
+  .filters select:hover { border-color: var(--primary); }
+  .links a:hover { color: var(--primary); }
+  .contribute:hover { filter: brightness(.9); }
+  .action:hover { text-decoration: underline; }
+  .record:hover { background: var(--muted); color: var(--primary); }
+  .record:hover strong { text-decoration: underline; text-underline-offset: .22em; text-decoration-thickness: 1px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Calibrate the atlas once. Only the decorative ring and point move. */
+  .diagram > g > circle[stroke-dasharray] {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: calibrate-orbit 1.65s var(--desk-ease);
+  }
+  .diagram > g > circle[fill="#ffc55d"] {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: mark-orbit 1.65s ease-out;
+  }
+
+  /* Animate the ink, not the result link's hit area. Keep the list readable at every frame. */
+  .index li:nth-child(-n + 5) > .record > :where(.description, .cover, time) {
+    animation: settle-record var(--desk-arrive) var(--desk-ease) var(--entry-delay, 0ms) backwards;
+  }
+  .index li:nth-child(2) > .record { --entry-delay: 24ms; }
+  .index li:nth-child(3) > .record { --entry-delay: 48ms; }
+  .index li:nth-child(4) > .record { --entry-delay: 72ms; }
+  .index li:nth-child(5) > .record { --entry-delay: 96ms; }
+
+  .record > svg,
+  .cover svg,
+  .links a > svg:last-child,
+  .contribute > svg {
+    transition: transform var(--desk-quick) var(--desk-ease), opacity var(--desk-quick);
+  }
+  .record:focus-visible > svg,
+  .links a:focus-visible > svg:last-child {
+    transform: translateX(3px);
+  }
+  .record:focus-visible .cover svg { transform: translateY(-2px); opacity: 1; }
+  .contribute:focus-visible > svg { transform: rotate(12deg); }
+
+  @media (hover: hover) and (pointer: fine) {
+    .record:hover > svg,
+    .links a:hover > svg:last-child { transform: translateX(3px); }
+    .record:hover .cover svg { transform: translateY(-2px); opacity: 1; }
+    .contribute:hover > svg { transform: rotate(12deg); }
+  }
+}
+
+@keyframes calibrate-orbit {
+  from { transform: rotate(-24deg); }
+  to { transform: none; }
+}
+
+@keyframes mark-orbit {
+  0%, 60%, 100% { transform: none; }
+  28% { transform: scale(1.13); }
+}
+
+@keyframes settle-record {
+  from { opacity: .9; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
 
 @media (max-width: 1023px) {
   .record time { display: none; }
@@ -304,4 +375,10 @@
   .cover { min-width: 32px; height: 43px; padding: 6px 4px 0 7px; font-size: .84rem; align-self: flex-start; }
   .record { gap: 10px; }
   .record > svg { align-self: flex-start; margin-top: 3px; }
+}
+
+@media (max-width: 375px) {
+  .resultHeading h2 { font-size: 1.55rem; }
+  .contribute { padding-inline: 8px; font-size: .75rem; }
+  .contribute svg { display: none; }
 }

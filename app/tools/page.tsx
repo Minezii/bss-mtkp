@@ -74,10 +74,7 @@ export default function ToolsPage() {
                 </div>
             </section>
             <section aria-labelledby="tool-list" className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                    <h2 id="tool-list" className="font-mono text-xs font-semibold uppercase tracking-widest text-muted-foreground">03 / Каталог сервисов</h2>
-                    <Link href="/submit?type=tool" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary hover:underline"><Plus size={16} /> Предложить сервис</Link>
-                </div>
+                <h2 id="tool-list" className="font-mono text-xs font-semibold uppercase tracking-widest text-muted-foreground">03 / Каталог сервисов</h2>
                 {load === 'pending' && <p role="status" className="rounded-xl border border-border p-5 text-muted-foreground">Загружаем каталог…</p>}
                 {load === 'error' && <div role="alert" className="rounded-xl border border-border p-5">Не удалось загрузить каталог. <button onClick={fetchTools} className="font-semibold text-primary underline">Повторить</button></div>}
                 {load === 'done' && !byCategory.size && <p className="rounded-xl border border-border p-5 text-muted-foreground">Других инструментов пока нет.</p>}

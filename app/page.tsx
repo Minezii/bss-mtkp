@@ -273,8 +273,8 @@ export default function Home() {
                 <><span className="sr-only">Результаты · </span>{results.length}</>
               )}
             </span>
-            <Link href="/submit?type=material" className={styles.contribute}>
-              <Plus size={18} aria-hidden /> <span>Предложить<span className="sr-only min-[450px]:not-sr-only"> материал</span></span>
+            <Link href="/submit" className={styles.contribute}>
+              <Plus size={18} aria-hidden /> <span>Предложить конспект</span>
             </Link>
           </div>
           {!waiting && (partial || unavailable) && (

@@ -18,7 +18,7 @@ const primary = [
     { name: 'Инструменты', href: '/tools', icon: Wrench },
 ];
 const extra = [
-    { name: 'Добавить материал', href: '/submit', icon: FilePlus2 },
+    { name: 'Предложить конспект', href: '/submit', icon: FilePlus2 },
     { name: 'Проверить статус', href: '/check-status', icon: ClipboardCheck },
     { name: 'Частые вопросы', href: '/faq', icon: CircleHelp },
 ];

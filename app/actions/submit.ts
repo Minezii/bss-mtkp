@@ -8,26 +8,29 @@ import { EMPTY_SUBMISSION_FILE_ERROR, getSubmissionFileExtension, isEmptySubmiss
 
 export async function submitAction(formData: FormData) {
     try {
-        const type = formData.get('type') as string;
+        const type = formData.get('type');
         const title = formData.get('title') as string;
         const author = formData.get('name') as string;
         const content = formData.get('desc') as string;
         const group = formData.get('group') as string;
 
         const file = formData.get('file') as File | null;
-        const link = formData.get('link') as string;
 
-        if (!type || !title || !content) {
+        if (type !== 'material') {
+            return { error: 'Через эту форму можно предложить только конспект.' };
+        }
+
+        if (!title || !content) {
             return { error: 'Missing required fields' };
         }
 
         let fileUrl: string | null = null;
 
-        if (link && type === 'tool') {
-            fileUrl = link;
-        } else if (isEmptySubmissionAttachment(file)) {
+        if (isEmptySubmissionAttachment(file)) {
             return { error: EMPTY_SUBMISSION_FILE_ERROR, errorCode: 'empty_attachment' as const };
-        } else if (file && file.size > 0 && file.name && file.name !== 'undefined') {
+        }
+
+        if (file && file.size > 0 && file.name && file.name !== 'undefined') {
             if (file.size > MAX_SUBMISSION_FILE_SIZE) {
                 return { error: 'Файл слишком большой. Максимум 20 МБ.' };
             }

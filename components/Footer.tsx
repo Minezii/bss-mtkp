@@ -11,7 +11,7 @@ export default function Footer() {
                 </div>
                 <nav aria-label="Помощь и материалы">
                     <div className="desk-footer-actions">
-                        <Link href="/submit">Добавить материал</Link>
+                        <Link href="/submit">Предложить конспект</Link>
                         <Link href="/check-status">Статус заявки</Link>
                         <Link href="/faq">Частые вопросы</Link>
                     </div>

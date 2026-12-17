@@ -59,3 +59,26 @@
     overflow-x: auto;
     vertical-align: middle;
 }
+
+@media (prefers-reduced-motion: no-preference) {
+    /* A short settling motion on the heading only; the reading pane is immediately static. */
+    article:has(> div > .document) > header > h1 {
+        animation: settle-heading var(--desk-arrive) var(--desk-ease);
+    }
+    article:has(> div > .document) a[href="#main-content"] > svg {
+        transition: transform var(--desk-quick) var(--desk-ease);
+    }
+    article:has(> div > .document) a[href="#main-content"]:focus-visible > svg {
+        transform: translateY(-2px);
+    }
+    @media (hover: hover) and (pointer: fine) {
+        article:has(> div > .document) a[href="#main-content"]:hover > svg {
+            transform: translateY(-2px);
+        }
+    }
+}
+
+@keyframes settle-heading {
+    from { opacity: .92; transform: translateY(3px); }
+    to { opacity: 1; transform: none; }
+}

@@ -24,11 +24,7 @@ const faqs = [
     },
     {
         q: 'Как добавить свой конспект?',
-        a: 'Для добавления конспекта есть два основных способа:\n1) На главной странице нажать на кнопку "предложить свой" и заполнить форму\n2) Открыть вкладку "Ирмис" (конспекты) и вставить ссылку на готовый конспект из https://earmiss.ru'
-    },
-    {
-        q: 'Я могу предложить свой инструмент?',
-        a: 'Да! Делается это во вкладке "инструменты", нужно пролистать вниз и нажать кнопку "предложить свой инструмент", а затем заполнить форму.'
+        a: 'На главной нажми «Предложить конспект», заполни форму и сохрани код заявки. Если конспект уже сделан в Ирмис, можешь открыть его по ссылке в БСС и нажать «Опубликовать».'
     },
     {
         q: 'Как отследить статус своей заявки?',
@@ -39,7 +35,7 @@ const faqs = [
 export default function FAQPage() {
     return (
         <div className="space-y-7">
-            <FlowHeading label="Справочная" title="Помощь студенту">Как пользоваться БСС, предложить материал и найти график стипендии.</FlowHeading>
+            <FlowHeading label="Справочная" title="Помощь студенту">Как пользоваться БСС, предложить конспект и найти график стипендии.</FlowHeading>
             <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
                 <section className="space-y-4" aria-labelledby="faq-questions">
                     <h2 id="faq-questions" className="text-xl font-semibold">Частые вопросы</h2>
@@ -56,7 +52,7 @@ export default function FAQPage() {
                         ))}
                     </div>
                     <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-                        <Link href="/submit" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary hover:underline">Новая заявка <ArrowRight size={16} /></Link>
+                        <Link href="/submit" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary hover:underline">Предложить конспект <ArrowRight size={16} /></Link>
                         <Link href="/check-status" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary hover:underline">Статус заявок <ArrowRight size={16} /></Link>
                     </div>
                 </section>
