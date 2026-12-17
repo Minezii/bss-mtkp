@@ -9,6 +9,8 @@ const extensions = [
 export const submissionFileAccept = extensions.map(ext => `.${ext}`).join(',');
 
 export function getSubmissionFileExtension(filename: string): string | null {
-    const ext = filename.split('.').pop()?.toLowerCase() || '';
+    const dot = filename.lastIndexOf('.');
+    if (dot < 1) return null;
+    const ext = filename.slice(dot + 1).toLowerCase();
     return extensions.includes(ext) ? ext : null;
 }
