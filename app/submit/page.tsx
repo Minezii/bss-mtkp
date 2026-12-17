@@ -13,8 +13,8 @@ const types = {
     tool: { label: 'Инструмент', title: 'Название сервиса', example: 'Графический калькулятор', detail: 'Расскажи, какую учебную задачу помогает решить этот инструмент.', icon: Wrench },
 } as const;
 type SubmissionType = keyof typeof types;
-type Draft = { title: string; desc: string; group: string; link: string; file: File | null; fileError: string };
-const emptyDraft: Draft = { title: '', desc: '', group: '', link: '', file: null, fileError: '' };
+type Draft = { name: string; title: string; desc: string; group: string; link: string; file: File | null; fileError: string };
+const emptyDraft: Draft = { name: '', title: '', desc: '', group: '', link: '', file: null, fileError: '' };
 type Drafts = Partial<Record<SubmissionType, Draft>>;
 const field = 'w-full rounded-lg border border-border bg-background px-3 py-2.5';
 
@@ -127,7 +127,7 @@ export default function SubmitPage() {
                                 {(draft.file || draft.fileError) && <button className="text-sm font-medium text-primary underline" type="button" onClick={() => { updateDraft({ file: null, fileError: '' }); fileInput.current?.focus(); }}>{draft.file ? 'Убрать файл' : 'Продолжить без файла'}</button>}
                             </div>
                         )}
-                        <label className="grid gap-2 text-sm font-semibold">Твоё имя <span className="font-normal text-muted-foreground">Можно оставить пустым</span><input className={field} name="name" autoComplete="nickname" /></label>
+                        <label className="grid gap-2 text-sm font-semibold">Твоё имя <span className="font-normal text-muted-foreground">Можно оставить пустым</span><input className={field} name="name" autoComplete="nickname" value={draft.name} onChange={event => updateDraft({ name: event.target.value })} /></label>
                     </fieldset>
                     <div className="text-sm text-muted-foreground"><p>Не добавляй личные данные и закрытые документы. Прикреплённый файл может быть доступен по ссылке до проверки.</p><LegalLinks newTab /></div>
                     {error && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3">{error}</p>}
