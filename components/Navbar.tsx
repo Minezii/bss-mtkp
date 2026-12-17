@@ -7,7 +7,7 @@ import {
     BookOpen, ChevronDown, CircleHelp, ClipboardCheck, FilePlus2, FolderOpen,
     LogOut, Menu, Moon, Sun, UserRound, Users, Wrench, X,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTheme } from 'next-themes';
 import AuthModal from './AuthModal';
 
@@ -39,10 +39,67 @@ export default function Navbar() {
     const [logoutError, setLogoutError] = useState(false);
     const { resolvedTheme, setTheme } = useTheme();
     const rootRef = useRef<HTMLElement>(null);
+    const desktopNav = useRef<HTMLElement>(null);
+    const activeIndicator = useRef<HTMLSpanElement>(null);
     const mobileButton = useRef<HTMLButtonElement>(null);
     const moreButton = useRef<HTMLButtonElement>(null);
     const loginButton = useRef<HTMLButtonElement>(null);
     const open = expandedAt === path;
+    const section = primary.find(item => isSelected(path, item.href))?.href
+        ?? (extra.some(item => isSelected(path, item.href)) ? 'extra' : '');
+    const previousPath = useRef(path);
+
+    useLayoutEffect(() => {
+        const nav = desktopNav.current;
+        const indicator = activeIndicator.current;
+        if (!nav || !indicator) return;
+        const measure = (fromRoute = false) => {
+            const target = nav.querySelector<HTMLElement>(':scope > [aria-current], .desk-more > [data-current]');
+            if (!target || !nav.clientWidth) {
+                nav.removeAttribute('data-has-indicator');
+                nav.removeAttribute('data-indicator-slides');
+                return;
+            }
+            const bar = nav.getBoundingClientRect();
+            const item = target.getBoundingClientRect();
+            const left = item.left - bar.left + 5;
+            const width = Math.max(1, item.width - 10);
+            const shift = `translateX(${left}px) scaleX(${width})`;
+            if (indicator.style.getPropertyValue('--desk-indicator-shift') !== shift) {
+                nav.toggleAttribute('data-indicator-slides', fromRoute && nav.hasAttribute('data-has-indicator'));
+                indicator.style.setProperty('--desk-indicator-shift', shift);
+            }
+            nav.setAttribute('data-has-indicator', '');
+        };
+        measure(true);
+        const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => measure());
+        observer?.observe(nav);
+        const resize = () => measure();
+        window.addEventListener('resize', resize);
+        return () => {
+            observer?.disconnect();
+            window.removeEventListener('resize', resize);
+        };
+    }, [section]);
+
+    useLayoutEffect(() => {
+        const moved = previousPath.current !== path;
+        previousPath.current = path;
+        if (!moved || !section) return;
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+        const title = document.querySelector<HTMLElement>('#main-content h1');
+        if (!title?.animate || reduced.matches) return;
+        const motion = title.animate(
+            [{ opacity: .76, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }],
+            { duration: 280, easing: 'cubic-bezier(.2,.72,.28,1)' },
+        );
+        const stop = () => { if (reduced.matches) motion.cancel(); };
+        reduced.addEventListener?.('change', stop);
+        return () => {
+            reduced.removeEventListener?.('change', stop);
+            motion.cancel();
+        };
+    }, [path, section]);
 
     useEffect(() => {
         try {
@@ -105,7 +162,13 @@ export default function Navbar() {
             <Link key={item.href} href={item.href} className="desk-nav-link"
                 title={item === profile ? user?.displayName || user?.username : undefined}
                 aria-current={selected ? (path === item.href ? 'page' : 'location') : undefined}
-                onClick={() => setExpandedAt(null)}>
+                onClick={event => {
+                    if (open && event.currentTarget.closest('.desk-mobile-nav, .desk-more-list')) {
+                        [mobileButton.current, moreButton.current].find(button => button?.offsetParent)
+                            ?.focus({ preventScroll: true });
+                    }
+                    setExpandedAt(null);
+                }}>
                 {withIcon && <Icon size={17} aria-hidden="true" />}
                 {item.name}
             </Link>
@@ -121,7 +184,7 @@ export default function Navbar() {
                         <Image className="desk-mark" src="/brand/rocket.svg" alt="" width={34} height={34} unoptimized />
                         БСС МТКП
                     </Link>
-                    <nav className="desk-desktop-nav" aria-label="Основная навигация">
+                    <nav ref={desktopNav} className="desk-desktop-nav" aria-label="Основная навигация">
                         {primary.map(item => navLink(item, false))}
                         <div className="desk-more">
                             <button ref={moreButton} type="button" className="desk-nav-link"
@@ -134,6 +197,7 @@ export default function Navbar() {
                                 {extra.map(item => navLink(item))}
                             </div>
                         </div>
+                        <span ref={activeIndicator} className="desk-active-indicator" aria-hidden="true" />
                     </nav>
                     <div className="desk-actions">
                         <button type="button" className="desk-icon desk-theme" aria-label="Переключить тему"

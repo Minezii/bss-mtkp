@@ -260,6 +260,7 @@
   :root { --desk-bar: 68px; }
   .desk-desktop-nav {
     display: flex;
+    position: relative;
     align-self: stretch;
     gap: clamp(12px, 1.7vw, 24px);
   }
@@ -288,10 +289,21 @@
   .desk-more > button:is([data-current], [aria-expanded="true"], :focus-visible)::after {
     opacity: 1;
   }
-  @media (hover: hover) and (pointer: fine) {
-    .desk-desktop-nav > .desk-nav-link:hover::after,
-    .desk-more > button:hover::after { opacity: 1; }
+  .desk-desktop-nav[data-has-indicator] > .desk-nav-link[aria-current]::after,
+  .desk-desktop-nav[data-has-indicator] .desk-more > button[data-current]::after { opacity: 0; }
+  .desk-active-indicator {
+    position: absolute;
+    bottom: -1px;
+    left: 0;
+    width: 1px;
+    height: 3px;
+    opacity: 0;
+    background: var(--primary);
+    transform: var(--desk-indicator-shift, scaleX(0));
+    transform-origin: left center;
+    pointer-events: none;
   }
+  .desk-desktop-nav[data-has-indicator] .desk-active-indicator { opacity: 1; }
   .desk-more { position: relative; display: flex; }
   .desk-more > button { gap: 5px; }
   .desk-more > button[aria-expanded="true"] svg { transform: rotate(180deg); }
@@ -315,22 +327,11 @@
   .desk-mobile-nav:not([hidden]), .desk-more-list:not([hidden]) {
     animation: desk-menu-in var(--desk-quick) var(--desk-ease);
   }
-  @media (min-width: 60rem) {
-    .desk-desktop-nav > .desk-nav-link::after,
-    .desk-more > button::after {
-      transform: scaleX(.35);
-      transform-origin: left center;
-      transition: transform var(--desk-quick) var(--desk-ease), opacity var(--desk-quick);
-    }
-    .desk-desktop-nav > .desk-nav-link:is([aria-current], :focus-visible)::after,
-    .desk-more > button:is([data-current], [aria-expanded="true"], :focus-visible)::after {
-      transform: scaleX(1);
-    }
+  .desk-desktop-nav[data-indicator-slides] .desk-active-indicator {
+    transition: transform 280ms cubic-bezier(.35, .63, .3, 1);
   }
   @media (hover: hover) and (pointer: fine) {
     .desk-brand:hover .desk-mark { transform: translate(2px, -2px); }
-    .desk-desktop-nav > .desk-nav-link:hover::after,
-    .desk-more > button:hover::after { transform: scaleX(1); }
   }
 }
 

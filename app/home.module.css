@@ -20,6 +20,20 @@
   pointer-events: none;
 }
 
+.orbitPoint { transform: translate(0, 55px); }
+.orbitControl {
+  position: absolute;
+  z-index: 1;
+  inset: 6px 6px auto auto;
+  display: none;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 4px;
+  color: #d3def3;
+}
+.orbitControl:focus-visible { outline-color: #a1bbff; }
+
 .annotation { font: 600 13px var(--font-mono); }
 @media (max-width: 1119px) {
   .annotation { font-size: 16px; }
@@ -128,6 +142,8 @@
 .filters .courseSelect { display: none; }
 .courses legend { font-size: .8125rem; font-weight: 600; margin-bottom: 5px; }
 .courses > div {
+  position: relative;
+  isolation: isolate;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   border-radius: 4px;
@@ -136,6 +152,19 @@
   box-shadow: inset 0 0 0 1px var(--input);
 }
 
+.courses > div::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 20%;
+  background: var(--accent);
+  border-bottom: 3px solid var(--primary);
+  transform: translateX(calc(var(--course-step, 0) * 100%));
+  pointer-events: none;
+}
+
+.courses > div > label { z-index: 1; }
 .courses input {
   position: absolute;
   inset: 0;
@@ -154,7 +183,7 @@
 }
 
 .courses label + label { border-left: 1px solid var(--input); }
-.courses input:checked + span { background: var(--primary); color: var(--primary-foreground); }
+.courses input:checked + span { color: var(--primary); font-weight: 750; }
 .courses input:focus-visible + span { outline: 2px solid currentColor; outline-offset: -5px; }
 
 .filters select {
@@ -207,6 +236,8 @@
 
 .action { cursor: pointer; font-size: .875rem; font-weight: 600; color: var(--primary); }
 .action:focus-visible { text-decoration: underline; }
+.reset[aria-disabled="true"] { color: var(--muted-foreground); cursor: default; }
+.reset[aria-disabled="true"]:is(:hover, :focus-visible) { text-decoration: none; }
 .notice {
   display: flex;
   align-items: center;
@@ -279,34 +310,30 @@
   .action:hover { text-decoration: underline; }
   .record:hover { background: var(--muted); color: var(--primary); }
   .record:hover strong { text-decoration: underline; text-underline-offset: .22em; text-decoration-thickness: 1px; }
+  .orbitControl:hover { color: #fff; background: #d3def322; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* Calibrate the atlas once. Only the decorative ring and point move. */
-  .diagram > g > circle[stroke-dasharray] {
-    transform-box: fill-box;
-    transform-origin: center;
-    animation: calibrate-orbit 1.65s var(--desk-ease);
-  }
-  .diagram > g > circle[fill="#ffc55d"] {
-    transform-box: fill-box;
-    transform-origin: center;
-    animation: mark-orbit 1.65s ease-out;
+  @supports (offset-path: path("M0 0 L1 0")) {
+    .orbitControl { display: grid; }
+    .orbitMarks { animation: turn-orbit-marks 16s linear infinite paused; }
+    .orbitPoint {
+      /* Trace the actual ellipse in the illustration's rotated SVG coordinate system. */
+      transform: none;
+      offset-path: path("M0 55 A217 55 0 1 1 0 -55 A217 55 0 1 1 0 55");
+      offset-rotate: 0deg;
+      animation: travel-orbit 16s linear infinite paused;
+    }
+    .diagram[data-orbit-running] :is(.orbitMarks, .orbitPoint) { animation-play-state: running; }
   }
 
-  /* Animate the ink, not the result link's hit area. Keep the list readable at every frame. */
-  .index li:nth-child(-n + 5) > .record > :where(.description, .cover, time) {
-    animation: settle-record var(--desk-arrive) var(--desk-ease) var(--entry-delay, 0ms) backwards;
+  .courses > div::before {
+    transition: transform 280ms cubic-bezier(.35, .63, .3, 1);
   }
-  .index li:nth-child(2) > .record { --entry-delay: 24ms; }
-  .index li:nth-child(3) > .record { --entry-delay: 48ms; }
-  .index li:nth-child(4) > .record { --entry-delay: 72ms; }
-  .index li:nth-child(5) > .record { --entry-delay: 96ms; }
 
   .record > svg,
   .cover svg,
-  .links a > svg:last-child,
-  .contribute > svg {
+  .links a > svg:last-child {
     transition: transform var(--desk-quick) var(--desk-ease), opacity var(--desk-quick);
   }
   .record:focus-visible > svg,
@@ -314,30 +341,17 @@
     transform: translateX(3px);
   }
   .record:focus-visible .cover svg { transform: translateY(-2px); opacity: 1; }
-  .contribute:focus-visible > svg { transform: rotate(12deg); }
 
   @media (hover: hover) and (pointer: fine) {
     .record:hover > svg,
     .links a:hover > svg:last-child { transform: translateX(3px); }
     .record:hover .cover svg { transform: translateY(-2px); opacity: 1; }
-    .contribute:hover > svg { transform: rotate(12deg); }
   }
 }
 
-@keyframes calibrate-orbit {
-  from { transform: rotate(-24deg); }
-  to { transform: none; }
-}
+@keyframes turn-orbit-marks { to { transform: rotate(180deg); } }
+@keyframes travel-orbit { to { offset-distance: 100%; } }
 
-@keyframes mark-orbit {
-  0%, 60%, 100% { transform: none; }
-  28% { transform: scale(1.13); }
-}
-
-@keyframes settle-record {
-  from { opacity: .9; transform: translateY(4px); }
-  to { opacity: 1; transform: none; }
-}
 
 @media (max-width: 1023px) {
   .record time { display: none; }
@@ -361,7 +375,7 @@
 @media (max-width: 639px) {
   .atlas h1 { font-size: clamp(2rem, 9.5vw, 2.875rem); text-wrap: balance; }
   .atlas p { display: none; }
-  .diagram { width: 73%; right: -24%; top: 29%; }
+  .diagram { width: 73%; right: -12%; top: 29%; }
   .atlas .search { margin-top: 15px; width: 100%; }
   .search svg { left: 12px; width: 20px; }
   .search input { min-height: 48px; font-size: 1rem; padding-inline: 41px 8px; }

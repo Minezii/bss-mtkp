@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, useEffect, useSyncExternalStore } from 'react';
-import { Search, ArrowUpRight, ArrowRight, BookOpen, Plus, Send, ChevronDown, RotateCw, SlidersHorizontal } from 'lucide-react';
+import { useState, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type CSSProperties } from 'react';
+import { Search, ArrowUpRight, ArrowRight, BookOpen, Pause, Play, Plus, Send, ChevronDown, RotateCw, SlidersHorizontal } from 'lucide-react';
 import styles from './home.module.css';
 import { resolveStoredLink } from '@/lib/materialLink';
 
@@ -58,14 +58,39 @@ async function fetchFeed(url: string, signal: AbortSignal): Promise<Feed> {
 }
 
 function AtlasDiagram({ subjectCount }: { subjectCount: number | null }) {
+  const diagram = useRef<SVGSVGElement>(null);
+  const [playing, setPlaying] = useState(true);
+
+  useEffect(() => {
+    const node = diagram.current;
+    if (!node || !playing) return;
+    let inView = typeof IntersectionObserver === 'undefined';
+    const sync = () => node.toggleAttribute('data-orbit-running', inView && !document.hidden);
+    const observer = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting && entry.intersectionRatio >= .12;
+      sync();
+    }, { threshold: .12 });
+    observer?.observe(node);
+    document.addEventListener('visibilitychange', sync);
+    sync();
+    return () => {
+      observer?.disconnect();
+      document.removeEventListener('visibilitychange', sync);
+      node.removeAttribute('data-orbit-running');
+    };
+  }, [playing]);
+
   return (
-    <svg aria-hidden className={styles.diagram} viewBox="0 0 500 248" fill="none" stroke="currentColor">
+    <>
+    <svg ref={diagram} aria-hidden className={styles.diagram} viewBox="0 0 500 248" fill="none" stroke="currentColor">
       <path d="M22 124H495M245 0V248M43 213 447 35M196 0 294 248" strokeDasharray="3 5" opacity=".55" />
       <path d="M59 37h12m-6-6v12M29 118v12m433-12v12" />
       <circle cx="245" cy="124" r="141" opacity=".32" />
       <g transform="translate(245 124) rotate(-23)">
-        <circle r="111" strokeDasharray=".75 3.125" strokeWidth="5" opacity=".7" />
-        {Array.from({ length: 24 }, (_, i) => <path key={i} d="M0-108V-118" transform={`rotate(${i * 15})`} />)}
+        <g className={styles.orbitMarks}>
+          <circle r="111" strokeDasharray=".75 3.125" strokeWidth="5" opacity=".7" />
+          {Array.from({ length: 24 }, (_, i) => <path key={i} d="M0-108V-118" transform={`rotate(${i * 15})`} />)}
+        </g>
       </g>
       <ellipse cx="245" cy="124" rx="217" ry="55" transform="rotate(-23 245 124)" stroke="#d7e5ff" />
       <g transform="translate(245 124) rotate(-23)">
@@ -79,8 +104,10 @@ function AtlasDiagram({ subjectCount }: { subjectCount: number | null }) {
           <path d="M0-91V91M-91 0H91" />
         </g>
         <path d="M-217 0a217 55 0 0 0 434 0" stroke="#d7e5ff" strokeWidth="1.5" />
-        <circle cx="145" cy="41" r="10" stroke="#102345" strokeWidth="3" fill="#ffc55d" />
-        <circle cx="-173" cy="-33" r="4" fill="#fff" stroke="none" />
+        <g className={styles.orbitPoint} data-orbit-point>
+          <circle r="12" fill="none" stroke="#ffc55d" opacity=".45" />
+          <circle r="7" stroke="#102345" strokeWidth="2" fill="#ffc55d" />
+        </g>
       </g>
       <path d="M172 2a73 174 32 0 0 92 244" strokeDasharray="3 5" opacity=".7" />
       {subjectCount !== null && (
@@ -90,6 +117,12 @@ function AtlasDiagram({ subjectCount }: { subjectCount: number | null }) {
         </g>
       )}
     </svg>
+    <button className={styles.orbitControl} type="button" onClick={() => setPlaying(value => !value)}
+      aria-label={playing ? 'Пауза анимации орбиты' : 'Запустить анимацию орбиты'}
+      title={playing ? 'Пауза' : 'Запустить'}>
+      {playing ? <Pause size={16} aria-hidden /> : <Play size={16} aria-hidden />}
+    </button>
+    </>
   );
 }
 
@@ -137,6 +170,25 @@ export default function Home() {
   const type = filters.get('type') ?? '';
   const [attempt, setAttempt] = useState(0);
   const [waiting, setWaiting] = useState(2);
+  const resultPanel = useRef<HTMLDivElement>(null);
+  const committedFilters = JSON.stringify([course, subject, type]);
+  const previousFilters = useRef(committedFilters);
+
+  useLayoutEffect(() => {
+    if (previousFilters.current === committedFilters) return;
+    previousFilters.current = committedFilters;
+    const panel = resultPanel.current;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (!panel?.animate || reduced.matches) return;
+    const motion = panel.animate([{ opacity: .76 }, { opacity: 1 }],
+      { duration: 280, easing: 'cubic-bezier(.2,.72,.28,1)' });
+    const stop = () => { if (reduced.matches) motion.cancel(); };
+    reduced.addEventListener?.('change', stop);
+    return () => {
+      reduced.removeEventListener?.('change', stop);
+      motion.cancel();
+    };
+  }, [committedFilters]);
 
   useEffect(() => {
     const abort = new AbortController();
@@ -222,7 +274,7 @@ export default function Home() {
             <div className={styles.filters}>
               <fieldset className={styles.courses}>
                 <legend>Курс</legend>
-                <div>
+                <div style={{ '--course-step': courses.indexOf(course) } as CSSProperties}>
                   {courses.map(value => (
                     <label key={value}>
                       <input type="radio" name="catalog-course" value={value} checked={value === course}
@@ -256,11 +308,10 @@ export default function Home() {
                 <ChevronDown size={16} aria-hidden />
               </label>
             </div>
-            {hasFilters && (
-              <button className={styles.action} type="button" onClick={() => updateCatalogUrl({ q: '', course: '', subject: '', type: '' })}>
-                Сбросить фильтры
-              </button>
-            )}
+            <button className={`${styles.action} ${styles.reset}`} type="button" aria-disabled={!hasFilters}
+              onClick={() => { if (hasFilters) updateCatalogUrl({ q: '', course: '', subject: '', type: '' }); }}>
+              Сбросить фильтры
+            </button>
           </fieldset>
           <div className="hidden md:block"><Shortcuts /></div>
         </aside>
@@ -288,6 +339,7 @@ export default function Home() {
           {waiting > 0 && !results.length && (
             <p aria-hidden className="py-6 text-muted-foreground">Загрузка каталога…</p>
           )}
+          <div ref={resultPanel} data-catalog-results>
           {results.length > 0 && (
             <ul>
               {results.map(({entry, kind, typeLabel, typeKey}, index) => {
@@ -323,6 +375,7 @@ export default function Home() {
               {hasFilters && <p className="mt-1 text-sm text-muted-foreground">Измени запрос или сбрось фильтры.</p>}
             </div>
           )}
+          </div>
         </section>
 
         <div className="md:hidden"><Shortcuts /></div>
