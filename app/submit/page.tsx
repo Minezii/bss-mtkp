@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, CheckCircle2, Paperclip, Send, User, Wrench } from 'lucide-react';
 import Link from 'next/link';
+import LegalLinks from '@/components/LegalLinks';
 import { submitAction } from '@/app/actions/submit';
 import FlowHeading from '@/components/FlowHeading';
 
@@ -85,7 +86,7 @@ export default function SubmitPage() {
             <div className="max-w-2xl space-y-4 rounded-xl border border-border bg-card p-5 sm:p-7">
                 <h2 className="flex items-center gap-2 text-xl font-semibold"><CheckCircle2 size={20} className="text-primary" /> Код отслеживания</h2>
                 <p className="select-all break-all rounded-lg bg-secondary px-3 py-2 font-mono text-sm">{checkId}</p>
-                <p className="text-sm text-muted-foreground">Сохрани код, чтобы проверить статус заявки без аккаунта.</p>
+                <p className="text-sm text-muted-foreground">Сохрани код, чтобы проверить заявку без аккаунта. По коду видны её название и статус, поэтому не публикуй его, если не хочешь ими делиться.</p>
                 <div className="flex flex-wrap gap-3">
                     <Link href={`/check-status?code=${encodeURIComponent(checkId)}`} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 font-medium text-primary-foreground">Проверить статус <ArrowRight size={16} /></Link>
                     <button className="min-h-11 rounded-lg border border-border px-4 hover:border-primary" onClick={async () => { try { await navigator.clipboard.writeText(checkId); setCopy('Код скопирован'); } catch { setCopy('Не удалось скопировать. Выдели код вручную.'); } }}>Скопировать код</button>
@@ -127,6 +128,7 @@ export default function SubmitPage() {
                         )}
                         <label className="grid gap-2 text-sm font-semibold">Твоё имя <span className="font-normal text-muted-foreground">Можно оставить пустым</span><input className={field} name="name" autoComplete="nickname" /></label>
                     </fieldset>
+                    <div className="text-sm text-muted-foreground"><p>Не добавляй личные данные и закрытые документы. Прикреплённый файл может быть доступен по ссылке до проверки.</p><LegalLinks newTab /></div>
                     {error && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3">{error}</p>}
                     <button className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 py-2 font-semibold text-primary-foreground disabled:opacity-60" type="submit" disabled={isSubmitting}><Send size={17} /> {isSubmitting ? 'Отправляем…' : 'Отправить на проверку'}</button>
                 </form>

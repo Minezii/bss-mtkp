@@ -1,6 +1,7 @@
 'use client';
 
 import DeskDialog from './DeskDialog';
+import LegalLinks from './LegalLinks';
 
 import { useState, useEffect } from 'react';
 import { X, ThumbsUp, ThumbsDown } from 'lucide-react';
@@ -179,6 +180,7 @@ export default function ReviewModal({ teacherId, teacherName, isOpen, onClose, o
                         />
                     </div>
 
+                    <div className="text-sm text-muted-foreground"><p>Отзыв и имя автора могут быть видны другим посетителям. Не указывай чужие личные данные.</p><LegalLinks newTab /></div>
                     {error && (
                         <p className="text-destructive text-sm font-bold text-center">{error}</p>
                     )}

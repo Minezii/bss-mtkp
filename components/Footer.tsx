@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import LegalLinks from './LegalLinks';
 import { ArrowUpRight } from 'lucide-react';
 
 export default function Footer() {
@@ -10,6 +11,7 @@ export default function Footer() {
                     <Link href="/faq">Частые вопросы</Link>
                     <Link href="/check-status">Статус заявки</Link>
                     <Link href="/submit">Добавить материал <ArrowUpRight size={14} aria-hidden="true" /></Link>
+                    <LegalLinks />
                 </nav>
             </div>
         </footer>
