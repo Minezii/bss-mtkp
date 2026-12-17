@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Search, Star, MessageSquare, Filter, User, ThumbsUp } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import StarRating from '@/components/StarRating';
@@ -36,6 +36,9 @@ export default function TeachersPage() {
     const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
     const [isCommentsModalOpen, setIsCommentsModalOpen] = useState(false);
     const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+    const reviewTrigger = useRef<HTMLButtonElement>(null);
+    const commentsTrigger = useRef<HTMLButtonElement>(null);
+    const teachersHeading = useRef<HTMLHeadingElement>(null);
 
     const fetchTeachers = async () => {
         setLoading(true);
@@ -61,18 +64,38 @@ export default function TeachersPage() {
         } catch { /* Invalid cache is treated as signed out. */ }
     }, []);
 
-    const handleRateClick = (teacher: any) => {
+    const handleRateClick = (teacher: any, trigger: HTMLButtonElement) => {
         if (!user) {
             setIsAuthModalOpen(true);
         } else {
+            reviewTrigger.current = trigger;
             setSelectedTeacher(teacher);
             setIsReviewModalOpen(true);
         }
     };
 
-    const handleCommentsClick = (teacher: any) => {
+    const closeReview = () => {
+        setIsReviewModalOpen(false);
+        requestAnimationFrame(() => {
+            const trigger = reviewTrigger.current;
+            if (trigger?.isConnected) trigger.focus();
+            else teachersHeading.current?.focus();
+        });
+    };
+
+    const handleCommentsClick = (teacher: any, trigger: HTMLButtonElement) => {
+        commentsTrigger.current = trigger;
         setSelectedTeacher(teacher);
         setIsCommentsModalOpen(true);
+    };
+
+    const closeComments = () => {
+        setIsCommentsModalOpen(false);
+        requestAnimationFrame(() => {
+            const trigger = commentsTrigger.current;
+            if (trigger?.isConnected) trigger.focus();
+            else teachersHeading.current?.focus();
+        });
     };
 
     const filteredTeachers = teachers.filter((t: any) => {
@@ -85,7 +108,7 @@ export default function TeachersPage() {
         <div className="space-y-5 md:space-y-7">
             <header className="space-y-2 border-b border-border pb-4 md:pb-6">
                 <p className="text-xs font-bold uppercase tracking-widest text-primary">БСС МТКП / Справочник</p>
-                <h1 className="text-3xl sm:text-5xl font-semibold tracking-tight">Преподаватели</h1>
+                <h1 ref={teachersHeading} tabIndex={-1} className="text-3xl sm:text-5xl font-semibold tracking-tight">Преподаватели</h1>
                 <p className="text-muted-foreground text-lg max-w-2xl">
                     Найди преподавателя по имени или предмету и почитай отзывы.
                 </p>
@@ -172,7 +195,7 @@ export default function TeachersPage() {
 
                                         <div className="flex items-center gap-2">
                                             <button
-                                                onClick={() => handleCommentsClick(teacher)}
+                                                onClick={(event) => handleCommentsClick(teacher, event.currentTarget)}
                                                 aria-label={`Отзывы: ${teacher.name}, всего ${teacher.reviewsCount}`}
                                                 className="flex min-h-11 items-center gap-1.5 px-3 py-1.5 bg-secondary rounded-xl text-muted-foreground text-sm font-bold hover:bg-secondary/80 transition-colors "
                                             >
@@ -180,7 +203,7 @@ export default function TeachersPage() {
                                                 {teacher.reviewsCount}
                                             </button>
                                             <button
-                                                onClick={() => handleRateClick(teacher)}
+                                                onClick={(event) => handleRateClick(teacher, event.currentTarget)}
                                                 aria-label={`Оценить: ${teacher.name}`}
                                                 className="min-h-11 bg-primary text-primary-foreground px-6 py-2.5 rounded-xl font-bold text-sm hover:opacity-90 transition-all   "
                                             >
@@ -216,10 +239,7 @@ export default function TeachersPage() {
                         teacherId={selectedTeacher.id}
                         teacherName={selectedTeacher.name}
                         isOpen={isReviewModalOpen}
-                        onClose={() => {
-                            setIsReviewModalOpen(false);
-                            // setSelectedTeacher(null); // Keep it for a bit to avoid flicker if needed
-                        }}
+                        onClose={closeReview}
                         onSuccess={fetchTeachers}
                         user={user}
                     />
@@ -227,7 +247,7 @@ export default function TeachersPage() {
                         teacherId={selectedTeacher.id}
                         teacherName={selectedTeacher.name}
                         isOpen={isCommentsModalOpen}
-                        onClose={() => setIsCommentsModalOpen(false)}
+                        onClose={closeComments}
                     />
                 </>
             )}
